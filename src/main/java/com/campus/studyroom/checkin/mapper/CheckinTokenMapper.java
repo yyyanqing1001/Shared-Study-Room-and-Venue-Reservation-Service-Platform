@@ -9,27 +9,24 @@ import org.apache.ibatis.annotations.Update;
 import java.time.LocalDateTime;
 
 /**
- * 签到凭证 Mapper（D同学）。
- * <p>
- * 关键：{@link #consume} 用条件更新做「原子占用」，
- * 只有 used=false 的那一次能成功，其余并发请求影响行数为 0 —— 防重放的第一道闸。
+ * 签到凭证。防重放的原子闸门在这里：条件更新带 status = 'UNUSED'，
+ * 并发下只有一条 UPDATE 能影响 1 行，其余全部 0 行。
  */
 @Mapper
 public interface CheckinTokenMapper extends BaseMapper<CheckinToken> {
 
-    @Update("UPDATE checkin_tokens SET used = TRUE, used_time = #{now} "
-            + "WHERE token = #{token} AND used = FALSE")
-    int consume(@Param("token") String token, @Param("now") LocalDateTime now);
+    /** 原子核销：只有一个未被使用的码能从 UNUSED 变 USED */
+    @Update("UPDATE checkin_tokens SET status = 'USED' "
+            + "WHERE token = #{token} AND status = 'UNUSED'")
+    int consume(@Param("token") String token);
 
-    @Update("UPDATE checkin_tokens SET used = TRUE, used_time = #{now}, record_id = #{recordId} "
-            + "WHERE token = #{token} AND used = FALSE")
-    int consumeWithRecord(@Param("token") String token,
-                          @Param("now") LocalDateTime now,
-                          @Param("recordId") Long recordId);
+    /** 生成新凭证前作废旧凭证，保证一个预约任何时刻只有一张有效码 */
+    @Update("UPDATE checkin_tokens SET status = 'EXPIRED' "
+            + "WHERE reservation_id = #{reservationId} AND status = 'UNUSED'")
+    int invalidateByReservation(@Param("reservationId") Long reservationId);
 
-    /** 生成新凭证前作废旧凭证，保证一码一用 */
-    @Update("UPDATE checkin_tokens SET used = TRUE, used_time = #{now} "
-            + "WHERE reservation_id = #{reservationId} AND used = FALSE")
-    int invalidateByReservation(@Param("reservationId") Long reservationId,
-                               @Param("now") LocalDateTime now);
+    /** 清理：已过期但仍标记为 UNUSED 的码统一置 EXPIRED */
+    @Update("UPDATE checkin_tokens SET status = 'EXPIRED' "
+            + "WHERE status = 'UNUSED' AND expire_at < #{now}")
+    int expireOverdue(@Param("now") LocalDateTime now);
 }

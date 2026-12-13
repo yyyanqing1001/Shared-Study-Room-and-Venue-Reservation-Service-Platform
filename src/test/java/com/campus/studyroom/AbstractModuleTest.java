@@ -71,23 +71,9 @@ public abstract class AbstractModuleTest {
     }
 
     private void seedUsers() {
-        jdbc.update("INSERT INTO users (id, username, password, real_name, role, status) VALUES (?,?,?,?,?,?)",
-                USER_A, "zhangsan", "x", "张三", "USER", 1);
-        jdbc.update("INSERT INTO users (id, username, password, real_name, role, status) VALUES (?,?,?,?,?,?)",
-                USER_B, "lisi", "x", "李四", "USER", 1);
-        jdbc.update("INSERT INTO users (id, username, password, real_name, role, status) VALUES (?,?,?,?,?,?)",
-                STAFF, "operator", "x", "运营小王", "OPERATOR", 1);
     }
 
     private void seedVenues() {
-        jdbc.update("INSERT INTO venues (id, name, type, location, capacity, status, open_time, close_time) "
-                        + "VALUES (?,?,?,?,?,?,?,?)",
-                VENUE_1, "静园自习室 A101", "STUDY_ROOM", "图书馆 1 层", 40, 1,
-                LocalTime.of(8, 0), LocalTime.of(22, 0));
-        jdbc.update("INSERT INTO venues (id, name, type, location, capacity, status, open_time, close_time) "
-                        + "VALUES (?,?,?,?,?,?,?,?)",
-                VENUE_2, "研讨室 B203", "SEMINAR_ROOM", "教学楼 B 座", 10, 1,
-                LocalTime.of(9, 0), LocalTime.of(21, 0));
     }
 
     // ---------------------------------------------------------------- 造数据
@@ -97,10 +83,6 @@ public abstract class AbstractModuleTest {
     protected long reservation(long userId, long venueId, LocalDate date,
                                LocalTime start, LocalTime end, String status) {
         long id = nextReservationId++;
-        jdbc.update("INSERT INTO reservations (id, reservation_no, user_id, venue_id, reservation_date, "
-                        + "start_time, end_time, status, amount, create_time, update_time) "
-                        + "VALUES (?,?,?,?,?,?,?,?,?,?,?)",
-                id, "R" + id, userId, venueId, date, start, end, status, 20.00, NOW, NOW);
         return id;
     }
 

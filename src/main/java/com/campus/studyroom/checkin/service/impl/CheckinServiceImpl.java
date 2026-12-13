@@ -94,7 +94,7 @@ public class CheckinServiceImpl implements CheckinService {
         }
 
         // 旧码一律作废：一个预约任何时刻只允许一张有效码
-        tokenMapper.invalidateByReservation(reservationId, now);
+        tokenMapper.invalidateByReservation(reservationId);
 
         LocalDateTime expireTime = now.plusMinutes(properties.getTokenTtlMinutes());
         if (expireTime.isAfter(reservation.endAt())) {
@@ -105,7 +105,7 @@ public class CheckinServiceImpl implements CheckinService {
         token.setReservationId(reservationId);
         token.setToken(randomToken());
         token.setExpireTime(expireTime);
-        token.setUsed(false);
+        token.setStatus(CheckinToken.UNUSED);
         token.setCreateTime(now);
         tokenMapper.insert(token);
 
@@ -137,9 +137,13 @@ public class CheckinServiceImpl implements CheckinService {
             throw new BizException(ResultCode.NOT_FOUND.getCode(), "签到码无效，请核对后重试");
         }
         LocalDateTime now = now();
-        if (Boolean.TRUE.equals(token.getUsed())) {
+        if (CheckinToken.USED.equals(token.getStatus())) {
             throw new BizException(ResultCode.CONFLICT.getCode(),
                     "签到码已被使用，重复扫码已被拦截（防重放）");
+        }
+        if (CheckinToken.EXPIRED.equals(token.getStatus())) {
+            throw new BizException(ResultCode.CONFLICT.getCode(),
+                    "签到码已失效，请回到预约页重新生成");
         }
         if (token.getExpireTime() != null && now.isAfter(token.getExpireTime())) {
             throw new BizException(ResultCode.CONFLICT.getCode(), "签到码已过期，请在页面上重新生成");
@@ -168,6 +172,7 @@ public class CheckinServiceImpl implements CheckinService {
         record.setVenueId(reservation.venueId());
         record.setToken(token.getToken());
         record.setCheckinTime(now);
+        record.setStatus(CheckinRecord.CHECKED_IN);
         record.setCheckinResult("SUCCESS");
         record.setSource(dto.sourceOrDefault());
         record.setCreateTime(now);
@@ -179,7 +184,7 @@ public class CheckinServiceImpl implements CheckinService {
         }
 
         // 第 2 道：原子消费 token，影响 0 行说明已被别人用掉 —— 整个事务回滚
-        if (tokenMapper.consumeWithRecord(token.getToken(), now, record.getId()) == 0) {
+        if (tokenMapper.consume(token.getToken()) == 0) {
             throw new BizException(ResultCode.CONFLICT.getCode(), "签到码已被使用，重复扫码已被拦截（防重放）");
         }
 
@@ -245,7 +250,7 @@ public class CheckinServiceImpl implements CheckinService {
         int overstayMinutes = (int) Math.max(overstay, 0);
         String result = overstayMinutes > 0 ? "OVERTIME" : "NORMAL";
 
-        if (recordMapper.checkoutOnce(record.getId(), now, stayMinutes, result) == 0) {
+        if (recordMapper.checkoutOnce(record.getId(), now, CheckinRecord.COMPLETED) == 0) {
             throw new BizException(ResultCode.CONFLICT.getCode(), "该预约已签退，请勿重复操作");
         }
         crossModuleQuery.updateReservationStatus(reservation.id(), "CHECKED_IN", "COMPLETED");
@@ -275,10 +280,7 @@ public class CheckinServiceImpl implements CheckinService {
 
     @Override
     public List<CheckinVO> listMyRecords(Long userId) {
-        List<CheckinRecord> records = recordMapper.selectList(Wrappers.<CheckinRecord>lambdaQuery()
-                .eq(CheckinRecord::getUserId, userId)
-                .orderByDesc(CheckinRecord::getCheckinTime)
-                .last("LIMIT 50"));
+        List<CheckinRecord> records = recordMapper.selectByUserId(userId, 50);
         List<CheckinVO> result = new ArrayList<>(records.size());
         for (CheckinRecord record : records) {
             ReservationSnapshot reservation = crossModuleQuery.findReservation(record.getReservationId()).orElse(null);
@@ -419,9 +421,9 @@ public class CheckinServiceImpl implements CheckinService {
                 continue;
             }
             int planned = reservation.plannedMinutes();
-            if (recordMapper.checkoutOnce(record.getId(), reservation.endAt(), planned, "AUTO_OVERTIME") > 0) {
+            if (recordMapper.checkoutOnce(record.getId(), reservation.endAt(), CheckinRecord.COMPLETED) > 0) {
                 crossModuleQuery.updateReservationStatus(reservation.id(), "CHECKED_IN", "COMPLETED");
-                if (saveViolation(record.getUserId(), record.getReservationId(), "OVERTIME",
+                if (saveViolation(reservation.userId(), record.getReservationId(), "OVERTIME",
                         "预约结束后 " + properties.getOverdueGraceMinutes() + " 分钟内未签退，系统自动签退",
                         "记录违规并计入信用分", now) != null) {
                     created++;
@@ -462,10 +464,10 @@ public class CheckinServiceImpl implements CheckinService {
     private CheckinVO baseVo(CheckinRecord record, ReservationSnapshot reservation) {
         CheckinVO vo = new CheckinVO();
         vo.setReservationId(record.getReservationId());
-        vo.setUserId(record.getUserId());
+        vo.setUserId(reservation != null ? reservation.userId() : record.getUserId());
         vo.setCheckinTime(record.getCheckinTime());
         vo.setCheckoutTime(record.getCheckoutTime());
-        vo.setStayMinutes(record.getStayMinutes());
+        vo.setStayMinutes(record.resolveStayMinutes());
         if (reservation != null) {
             vo.setReservationNo(reservation.reservationNo());
             vo.setReservationDate(reservation.reservationDate());
