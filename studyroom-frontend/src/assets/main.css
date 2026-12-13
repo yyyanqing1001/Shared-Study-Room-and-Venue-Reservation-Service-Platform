@@ -1,0 +1,76 @@
+:root {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei", sans-serif;
+  color: #1f2937;
+  background: #f5f7fa;
+}
+
+* { box-sizing: border-box; }
+
+body { margin: 0; }
+
+a { color: #2563eb; text-decoration: none; }
+
+.app-header {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  padding: 12px 28px;
+  background: #fff;
+  border-bottom: 1px solid #e5e7eb;
+}
+
+.app-header .logo { font-weight: 700; font-size: 18px; margin-right: 12px; }
+
+.app-header nav { display: flex; gap: 18px; flex: 1; }
+
+.app-main { max-width: 1120px; margin: 24px auto; padding: 0 20px; }
+
+.card {
+  background: #fff;
+  border: 1px solid #e5e7eb;
+  border-radius: 10px;
+  padding: 20px;
+  margin-bottom: 16px;
+}
+
+.card h2 { margin: 0 0 16px; font-size: 18px; }
+
+.muted { color: #6b7280; font-size: 14px; }
+
+table { width: 100%; border-collapse: collapse; }
+
+th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid #eef0f3; }
+
+th { color: #6b7280; font-weight: 600; background: #fafafa; }
+
+button, .btn {
+  border: 0;
+  border-radius: 6px;
+  padding: 8px 16px;
+  background: #2563eb;
+  color: #fff;
+  cursor: pointer;
+  font-size: 14px;
+}
+
+button:disabled { background: #93c5fd; cursor: not-allowed; }
+
+.btn-secondary { background: #e5e7eb; color: #374151; }
+
+input, select, textarea {
+  border: 1px solid #d1d5db;
+  border-radius: 6px;
+  padding: 8px 10px;
+  font-size: 14px;
+  background: #fff;
+}
+
+.form-row { display: flex; flex-direction: column; gap: 6px; margin-bottom: 14px; max-width: 360px; }
+
+.form-row label { font-size: 14px; color: #374151; }
+
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 16px; }
+
+.tag { display: inline-block; padding: 2px 8px; border-radius: 999px; background: #eff6ff; color: #2563eb; font-size: 12px; }
+
+.error { color: #dc2626; font-size: 14px; }
