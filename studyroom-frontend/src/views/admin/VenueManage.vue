@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
-import { getVenuesApi, toVenueArray, type Venue } from '@/api/venue'
+import { getVenuesApi, isVenueOpen, toVenueArray, type Venue } from '@/api/venue'
 import { reviewSummaryApi } from '@/api/review'
 import { notifyError } from '@/api/request'
 import { formatMoney, formatTime } from '@/utils/format'
@@ -32,7 +32,7 @@ async function load() {
   }
 }
 
-const statusText = (status?: number) => (status === 1 ? '开放中' : '暂停开放')
+const statusText = (status?: string | number) => (isVenueOpen(status) ? '开放中' : '暂停开放')
 
 onMounted(load)
 </script>
@@ -66,7 +66,7 @@ onMounted(load)
       </el-table-column>
       <el-table-column label="状态" width="110">
         <template #default="{ row }">
-          <el-tag :type="row.status === 1 ? 'success' : 'info'" size="small">{{ statusText(row.status) }}</el-tag>
+          <el-tag :type="isVenueOpen(row.status) ? 'success' : 'info'" size="small">{{ statusText(row.status) }}</el-tag>
         </template>
       </el-table-column>
     </el-table>

@@ -22,9 +22,9 @@ import java.util.List;
 /**
  * 超时未支付预约释放定时任务（B同学负责）。
  *
- * 规则：预约创建时写入 expireTime（默认 15 分钟）。到期仍未支付（PENDING_PAY）的预约，
- * 自动置为 EXPIRED，同时把关联订单置为 CLOSED，释放该时段供他人预约。
- * 每 60 秒扫描一次；生产可改为分布式定时任务（如 XXL-JOB）避免多实例重复执行。
+ * 规则：reservations 没有 expire_time 列，改用 created_at + 15 分钟判定；
+ * 到期仍为 PENDING_PAY 的预约置为 EXPIRED，关联订单置为 CLOSED，释放时段。
+ * 每 60 秒扫描一次。
  */
 @Slf4j
 @Component
@@ -33,6 +33,7 @@ import java.util.List;
 public class ReservationTimeoutTask {
 
     private static final long SCAN_INTERVAL_MS = 60_000L;
+    private static final int PAY_TIMEOUT_MINUTES = 15;
 
     private final ReservationMapper reservationMapper;
     private final ReservationLogMapper reservationLogMapper;
@@ -45,30 +46,29 @@ public class ReservationTimeoutTask {
         List<Reservation> timeoutList = reservationMapper.selectList(
                 new LambdaQueryWrapper<Reservation>()
                         .eq(Reservation::getStatus, ReservationStatus.PENDING_PAY)
-                        .lt(Reservation::getExpireTime, now));
+                        .lt(Reservation::getCreateTime, now.minusMinutes(PAY_TIMEOUT_MINUTES)));
         if (timeoutList.isEmpty()) {
             return;
         }
 
         for (Reservation reservation : timeoutList) {
-            // 1. 预约置为已过期
             reservation.setStatus(ReservationStatus.EXPIRED);
             reservation.setUpdateTime(now);
             reservationMapper.updateById(reservation);
 
-            // 2. 写状态日志
             ReservationLog logEntity = new ReservationLog();
             logEntity.setReservationId(reservation.getId());
-            logEntity.setAction("EXPIRE");
             logEntity.setFromStatus(ReservationStatus.PENDING_PAY);
             logEntity.setToStatus(ReservationStatus.EXPIRED);
+            logEntity.setOperatorId(reservation.getUserId());
+            logEntity.setAction("EXPIRE");
             logEntity.setRemark("超时未支付，系统自动释放");
             logEntity.setCreateTime(now);
             reservationLogMapper.insert(logEntity);
 
-            // 3. 关联订单置为已关闭
             Order order = orderMapper.selectOne(new LambdaQueryWrapper<Order>()
-                    .eq(Order::getReservationId, reservation.getId()));
+                    .eq(Order::getReservationId, reservation.getId())
+                    .last("LIMIT 1"));
             if (order != null && order.getStatus() == OrderStatus.PENDING_PAY) {
                 order.setStatus(OrderStatus.CLOSED);
                 order.setUpdateTime(now);

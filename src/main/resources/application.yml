@@ -1,0 +1,54 @@
+server:
+  port: 8081
+
+spring:
+  application:
+    name: studyroom
+  datasource:
+    # 小组统一建的库：MySQL 8 · stdyroom（注意不是 studyroom）
+    # 换机器时用环境变量覆盖：DB_URL / DB_USER / DB_PASSWORD
+    url: ${DB_URL:jdbc:mysql://localhost:3306/stdyroom?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true}
+    username: ${DB_USER:root}
+    password: ${DB_PASSWORD:123456}
+    driver-class-name: com.mysql.cj.jdbc.Driver
+  jackson:
+    date-format: yyyy-MM-dd HH:mm:ss
+    time-zone: GMT+8
+  ai:
+    # AI 预约助手（C 同学）：DeepSeek 走 OpenAI 兼容协议
+    deepseek:
+      api-key: ${DEEPSEEK_API_KEY:}
+      base-url: https://api.deepseek.com
+      chat:
+        options:
+          model: deepseek-chat
+
+mybatis-plus:
+  configuration:
+    map-underscore-to-camel-case: true
+  global-config:
+    banner: false
+    db-config:
+      id-type: auto
+      # 注意：不要配 logic-delete-field，stdyroom 的表里没有 deleted 列，
+      # 配上会让每条查询都追加 deleted=0 而直接报错。
+
+jwt:
+  secret: ThisIsAVeryLongAndRandomSecretKeyForJwtToken1234567890
+  # token 有效期：24 小时
+  expire: 86400000
+
+# 签到规则参数（D 同学模块，括号内为默认值）
+studyroom:
+  checkin:
+    early-minutes: 30            # 最早可提前多少分钟签到
+    late-grace-minutes: 15       # 开始后多少分钟内签到不算迟到
+    token-ttl-minutes: 10        # 签到码有效期（分钟）
+    no-show-grace-minutes: 15    # 开始后多少分钟仍未签到 → 爽约
+    overdue-grace-minutes: 30    # 结束后多少分钟仍未签退 → 超时
+    scheduled-enabled: true      # 是否开启定时扫描
+    scan-interval-ms: 300000     # 扫描间隔（默认 5 分钟）
+
+logging:
+  level:
+    com.campus.studyroom: INFO

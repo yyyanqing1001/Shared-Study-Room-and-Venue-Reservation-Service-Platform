@@ -11,4 +11,7 @@ public class UserVO {
     private String realName;
     private String phone;
     private UserRole role;
+
+    /** 登录时返回的 JWT，其它接口（如查询资料）为空 */
+    private String token;
 }

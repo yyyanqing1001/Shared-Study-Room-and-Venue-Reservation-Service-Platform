@@ -144,6 +144,7 @@ class CheckinServiceTest extends AbstractModuleTest {
     void expiredTokenIsRejected() {
         long rid = todayReservation(USER_A, VENUE_1, LocalTime.of(10, 0), LocalTime.of(12, 0), "PAID");
         String token = checkinService.generateToken(USER_A, rid, false).getToken();
+        jdbc.update("UPDATE checkin_tokens SET expire_at = ? WHERE token = ?",
                 NOW.minusMinutes(1), token);
 
         assertThatThrownBy(() -> checkinService.checkin(USER_A, dto(token), false))
@@ -171,6 +172,7 @@ class CheckinServiceTest extends AbstractModuleTest {
         assertThat(newToken).isNotEqualTo(oldToken);
         assertThatThrownBy(() -> checkinService.checkin(USER_A, dto(oldToken), false))
                 .isInstanceOf(BizException.class)
+                .hasMessageContaining("失效");
         assertThat(checkinService.checkin(USER_A, dto(newToken), false).getSuccess()).isTrue();
     }
 
@@ -218,6 +220,8 @@ class CheckinServiceTest extends AbstractModuleTest {
         String token = checkinService.generateToken(USER_A, rid, false).getToken();
         checkinService.checkin(USER_A, dto(token), false);
         // 把预约结束时间改成 09:30，现在 10:00 → 超时 30 分钟
+        jdbc.update("UPDATE reservations SET end_time = ? WHERE id = ?",
+                java.time.LocalDateTime.of(NOW.toLocalDate(), LocalTime.of(9, 30)), rid);
 
         CheckoutDTO checkout = new CheckoutDTO();
         checkout.setReservationId(rid);
@@ -226,6 +230,7 @@ class CheckinServiceTest extends AbstractModuleTest {
         assertThat(vo.getOverstayMinutes()).isEqualTo(30);
         assertThat(vo.getMessage()).contains("超时");
         assertThat(jdbc.queryForObject(
+                "SELECT status FROM violation_records WHERE reservation_id = ? AND violation_type = 'OVERTIME'",
                 String.class, rid)).isEqualTo("EFFECTIVE");
     }
 

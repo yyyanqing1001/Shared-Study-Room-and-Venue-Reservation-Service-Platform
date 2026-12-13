@@ -23,17 +23,18 @@ import java.math.RoundingMode;
 import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * 预约业务实现（B同学负责）。
  *
+ * 与真实表对齐：reservations 用 start_time / end_time（datetime）存整段，
+ * 没有 reservation_date / reservation_no / expire_time 三列，
+ * 分别由 start_time、主键 id 派生，超时判定改用 created_at + 15 分钟。
+ *
  * 依赖：ReservationMapper、ReservationLogMapper、PriceService（A）、VenueService（A）。
- * 核心：时段冲突检测 + 并发控制 + 状态流转 + 日志留痕。
  */
 @Service
 @RequiredArgsConstructor
@@ -57,44 +58,36 @@ public class ReservationServiceImpl implements ReservationService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public ReservationVO create(Long userId, CreateReservationDTO dto) {
-        // 1. 时间合法性校验
-        validateTime(dto);
+        LocalDateTime start = startOf(dto);
+        LocalDateTime end = endOf(dto);
+        validateTime(dto, start, end);
 
-        // 2. 场地校验（A 的场地服务未实现时返回 null，不阻断分模块独立联调）
         Venue venue = tryGetVenue(dto.getVenueId());
 
-        // 3. 冲突检测 + 生成预约单（加锁，保证「先查后插」原子性）
         String lockKey = dto.getVenueId() + ":" + dto.getReservationDate();
         Object lock = locks.computeIfAbsent(lockKey, k -> new Object());
         synchronized (lock) {
-            int conflict = reservationMapper.countConflict(
-                    dto.getVenueId(), dto.getReservationDate(), dto.getStartTime(), dto.getEndTime());
+            int conflict = reservationMapper.countOverlap(dto.getVenueId(), start, end);
             if (conflict > 0) {
                 throw new BizException(ResultCode.RESERVATION_CONFLICT);
             }
 
-            // 4. 计价（保存快照，后续改价不影响历史单）
-            BigDecimal amount = calculateAmount(dto, venue);
+            BigDecimal amount = calculateAmount(dto, venue, start, end);
 
-            // 5. 落库
             LocalDateTime now = LocalDateTime.now();
             Reservation reservation = new Reservation();
-            reservation.setReservationNo(generateNo("R"));
             reservation.setUserId(userId);
             reservation.setVenueId(dto.getVenueId());
-            reservation.setReservationDate(dto.getReservationDate());
-            reservation.setStartTime(dto.getStartTime());
-            reservation.setEndTime(dto.getEndTime());
+            reservation.setStartTime(start);
+            reservation.setEndTime(end);
             reservation.setStatus(ReservationStatus.PENDING_PAY);
             reservation.setAmount(amount);
-            reservation.setExpireTime(now.plusMinutes(PAY_TIMEOUT_MINUTES));
+            reservation.setVersion(0);
             reservation.setCreateTime(now);
             reservation.setUpdateTime(now);
             reservationMapper.insert(reservation);
 
-            // 6. 写状态日志
-            writeLog(reservation.getId(), "CREATE", null, ReservationStatus.PENDING_PAY,
-                    userId, "创建预约");
+            writeLog(reservation.getId(), null, ReservationStatus.PENDING_PAY, userId);
 
             return toVO(reservation, venue);
         }
@@ -107,25 +100,19 @@ public class ReservationServiceImpl implements ReservationService {
         if (reservation == null) {
             throw new BizException(ResultCode.NOT_FOUND.getCode(), "预约不存在");
         }
-        // 归属校验：只能操作自己的预约
         if (!reservation.getUserId().equals(userId)) {
             throw new BizException(ResultCode.FORBIDDEN.getCode(), "无权取消他人的预约");
         }
-        // 状态校验：仅待支付/已支付可取消
         if (reservation.getStatus() != ReservationStatus.PENDING_PAY
                 && reservation.getStatus() != ReservationStatus.PAID) {
             throw new BizException(ResultCode.PARAM_ERROR.getCode(), "当前状态不可取消");
         }
 
-        LocalDateTime now = LocalDateTime.now();
-        ReservationStatus fromStatus = reservation.getStatus();
+        ReservationStatus from = reservation.getStatus();
         reservation.setStatus(ReservationStatus.CANCELLED);
-        reservation.setUpdateTime(now);
+        reservation.setUpdateTime(LocalDateTime.now());
         reservationMapper.updateById(reservation);
-
-        // 已支付的退款由订单模块在前端订单详情页发起，这里只做状态流转
-        writeLog(reservationId, "CANCEL", fromStatus, ReservationStatus.CANCELLED,
-                userId, "取消预约");
+        writeLog(reservationId, from, ReservationStatus.CANCELLED, userId);
     }
 
     @Override
@@ -138,36 +125,33 @@ public class ReservationServiceImpl implements ReservationService {
         if (!reservation.getUserId().equals(userId)) {
             throw new BizException(ResultCode.FORBIDDEN.getCode(), "无权修改他人的预约");
         }
-        // 仅待支付状态可修改时段，已支付需先退款
         if (reservation.getStatus() != ReservationStatus.PENDING_PAY) {
             throw new BizException(ResultCode.PARAM_ERROR.getCode(), "仅待支付预约可修改");
         }
-        validateTime(dto);
+
+        LocalDateTime start = startOf(dto);
+        LocalDateTime end = endOf(dto);
+        validateTime(dto, start, end);
 
         Venue venue = tryGetVenue(dto.getVenueId());
         String lockKey = dto.getVenueId() + ":" + dto.getReservationDate();
         Object lock = locks.computeIfAbsent(lockKey, k -> new Object());
         synchronized (lock) {
-            int conflict = reservationMapper.countConflict(
-                    dto.getVenueId(), dto.getReservationDate(), dto.getStartTime(), dto.getEndTime());
+            int conflict = reservationMapper.countOverlap(dto.getVenueId(), start, end);
             if (conflict > 0) {
                 throw new BizException(ResultCode.RESERVATION_CONFLICT);
             }
 
-            BigDecimal amount = calculateAmount(dto, venue);
-            LocalDateTime now = LocalDateTime.now();
+            BigDecimal amount = calculateAmount(dto, venue, start, end);
             reservation.setVenueId(dto.getVenueId());
-            reservation.setReservationDate(dto.getReservationDate());
-            reservation.setStartTime(dto.getStartTime());
-            reservation.setEndTime(dto.getEndTime());
+            reservation.setStartTime(start);
+            reservation.setEndTime(end);
             reservation.setAmount(amount);
-            reservation.setExpireTime(now.plusMinutes(PAY_TIMEOUT_MINUTES));
-            reservation.setUpdateTime(now);
+            reservation.setUpdateTime(LocalDateTime.now());
             reservationMapper.updateById(reservation);
 
-            writeLog(reservationId, "UPDATE", ReservationStatus.PENDING_PAY,
-                    ReservationStatus.PENDING_PAY, userId, "修改预约时段");
-
+            writeLog(reservationId, ReservationStatus.PENDING_PAY,
+                    ReservationStatus.PENDING_PAY, userId);
             return toVO(reservation, venue);
         }
     }
@@ -196,10 +180,16 @@ public class ReservationServiceImpl implements ReservationService {
 
     // ==================== 私有辅助方法 ====================
 
+    private LocalDateTime startOf(CreateReservationDTO dto) {
+        return LocalDateTime.of(dto.getReservationDate(), dto.getStartTime());
+    }
+
+    private LocalDateTime endOf(CreateReservationDTO dto) {
+        return LocalDateTime.of(dto.getReservationDate(), dto.getEndTime());
+    }
+
     /** 校验预约时间：开始早于结束、时长上限、提前天数 */
-    private void validateTime(CreateReservationDTO dto) {
-        LocalTime start = dto.getStartTime();
-        LocalTime end = dto.getEndTime();
+    private void validateTime(CreateReservationDTO dto, LocalDateTime start, LocalDateTime end) {
         if (start == null || end == null || !start.isBefore(end)) {
             throw new BizException(ResultCode.PARAM_ERROR.getCode(), "开始时间必须早于结束时间");
         }
@@ -218,27 +208,26 @@ public class ReservationServiceImpl implements ReservationService {
         }
     }
 
-    /** 计价：调用 A 的 PriceService；未实现时用场地基础价兜底，保证本模块可独立运行 */
-    private BigDecimal calculateAmount(CreateReservationDTO dto, Venue venue) {
-        LocalDateTime start = LocalDateTime.of(dto.getReservationDate(), dto.getStartTime());
-        LocalDateTime end = LocalDateTime.of(dto.getReservationDate(), dto.getEndTime());
+    /** 计价：调用 A 的 PriceService；无规则时用场地基准价兜底，保证本模块可独立运行 */
+    private BigDecimal calculateAmount(CreateReservationDTO dto, Venue venue,
+                                       LocalDateTime start, LocalDateTime end) {
         try {
             BigDecimal amount = priceService.calculate(dto.getVenueId(), start, end);
-            if (amount != null) {
+            if (amount != null && amount.compareTo(BigDecimal.ZERO) > 0) {
                 return amount.setScale(2, RoundingMode.HALF_UP);
             }
         } catch (Exception ignored) {
-            // A 的计价服务尚未实现，走下方兜底
+            // A 的计价服务异常时走下方兜底
         }
         BigDecimal basePrice = (venue != null && venue.getBasePrice() != null)
                 ? venue.getBasePrice() : BigDecimal.ZERO;
         long minutes = Duration.between(start, end).toMinutes();
         BigDecimal hours = BigDecimal.valueOf(minutes)
-                .divide(BigDecimal.valueOf(60), 2, RoundingMode.HALF_UP);
+                .divide(BigDecimal.valueOf(60), 4, RoundingMode.HALF_UP);
         return basePrice.multiply(hours).setScale(2, RoundingMode.HALF_UP);
     }
 
-    /** 安全获取场地：A 的场地服务未实现时返回 null，不抛异常 */
+    /** 安全获取场地：场地服务异常时返回 null，不阻断预约主流程 */
     private Venue tryGetVenue(Long venueId) {
         try {
             return venueService.getById(venueId);
@@ -247,36 +236,29 @@ public class ReservationServiceImpl implements ReservationService {
         }
     }
 
-    /** 写预约状态变更日志 */
-    private void writeLog(Long reservationId, String action, ReservationStatus from,
-                          ReservationStatus to, Long operatorId, String remark) {
+    /** 写预约状态变更日志（reservation_logs 的 old_status / new_status 都是 NOT NULL） */
+    private void writeLog(Long reservationId, ReservationStatus from,
+                          ReservationStatus to, Long operatorId) {
         ReservationLog log = new ReservationLog();
         log.setReservationId(reservationId);
-        log.setAction(action);
-        log.setFromStatus(from);
+        // 首次创建没有「旧状态」，DB 该列不允许为空，用新状态占位
+        log.setFromStatus(from == null ? to : from);
         log.setToStatus(to);
         log.setOperatorId(operatorId);
-        log.setRemark(remark);
         log.setCreateTime(LocalDateTime.now());
         reservationLogMapper.insert(log);
     }
 
-    /** 生成业务单号：前缀 + 时间戳 + 6 位随机 */
-    private String generateNo(String prefix) {
-        return prefix + System.currentTimeMillis()
-                + UUID.randomUUID().toString().replace("-", "").substring(0, 6).toUpperCase();
-    }
-
-    /** 实体转 VO，填充场地名称 */
+    /** 实体转 VO：日期与时段从 start_time / end_time 拆出来，预约号由主键派生 */
     private ReservationVO toVO(Reservation reservation, Venue venue) {
         ReservationVO vo = new ReservationVO();
         vo.setId(reservation.getId());
-        vo.setReservationNo(reservation.getReservationNo());
+        vo.setReservationNo(String.format("R%06d", reservation.getId()));
         vo.setVenueId(reservation.getVenueId());
         vo.setVenueName(venue != null ? venue.getName() : null);
-        vo.setReservationDate(reservation.getReservationDate());
-        vo.setStartTime(reservation.getStartTime());
-        vo.setEndTime(reservation.getEndTime());
+        vo.setReservationDate(reservation.resolveDate());
+        vo.setStartTime(reservation.resolveStartClock());
+        vo.setEndTime(reservation.resolveEndClock());
         vo.setStatus(reservation.getStatus());
         vo.setAmount(reservation.getAmount());
         return vo;
