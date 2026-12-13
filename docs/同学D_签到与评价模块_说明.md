@@ -10,30 +10,41 @@
 | 评价与运营分析 | 完成预约后才可评价、唯一约束防重复、评价列表/汇总/撤回/运营回复；按场地 / 日期 / 小时聚合使用率与热门时段 |
 | 前端 | Vue3 + TS + Vite + Element Plus + Pinia + ECharts 全部页面（13 个视图 + 布局 + 7 个 API 模块） |
 
-## 2. 数据库（4 张表：由小组统一建，D 模块只调用）
+## 2. 数据库（MySQL 8 · stdyroom：由小组统一建，D 模块只调用）
 
-> 建库建表由小组统一负责，D 模块**不交付任何 DDL 脚本**。
-> 下面这张表是 D 的代码实际读写的表与它依赖的约束，供统一建表时对照。
+> 建库建表由小组统一负责，D 模块**不交付建表脚本**。
+> 本机已经跑通，代码是按**实际库结构**适配的，不是反过来让库迁就代码。
 
 | 表 | 作用 | 代码依赖的约束 |
 | --- | --- | --- |
-| `checkin_tokens` | 一次性签到凭证，二维码内容 = 随机 token | `token` 唯一；`used` 布尔位（原子消费靠它） |
+| `checkin_tokens` | 一次性签到凭证，二维码内容 = 随机 token | `token` 唯一；`status` 三态（UNUSED/USED/EXPIRED），原子消费靠它 |
 | `checkin_records` | 签到 / 签退记录，一次预约一行 | `reservation_id` 唯一（数据库层杜绝重复签到） |
-| `violation_records` | 超时 / 爽约 / 迟到 / 滥用 + 申诉状态 | `(reservation_id, type)` 唯一（同类型违规只记一次） |
+| `violation_records` | 超时 / 爽约 / 迟到 / 滥用 + 申诉状态 | `(reservation_id, violation_type)` 唯一（同类型违规只记一次） |
 | `venue_reviews` | 场地评价 | `reservation_id` 唯一 + `rating` 限制 1~5 |
 
-代码用到的列（缺列会直接报错，务必对齐）：
+代码实际读写的列（**均已按真实库对齐**）：
 
-- `checkin_tokens`：`id, reservation_id, token, expire_time, used, used_time, record_id, create_time`
-- `checkin_records`：`id, reservation_id, user_id, venue_id, token, checkin_time, checkout_time, stay_minutes, checkin_result, checkout_result, source, create_time, update_time`
-- `violation_records`：`id, user_id, reservation_id, type, reason, penalty, status, appeal_status, appeal_reason, appeal_time, appeal_handle_by, appeal_handle_remark, appeal_handle_time, occur_time, create_time, update_time`
-- `venue_reviews`：`id, user_id, venue_id, reservation_id, rating, content, images, anonymous, reply, reply_time, create_time`
+- `checkin_tokens`：`id, reservation_id, token, status, expire_at, created_at`
+- `checkin_records`：`id, reservation_id, checkin_time, checkout_time, status, created_at`
+  （`user_id / venue_id / 在场时长 / 来源` 不落库，查询时 JOIN `reservations` 派生）
+- `violation_records`：`id, user_id, reservation_id, violation_type, description, penalty, status,
+  appeal_status, appeal_reason, appeal_time, appeal_handler_id, appeal_handle_remark,
+  appeal_handle_time, occur_time, created_at, updated_at`
+- `venue_reviews`：`id, reservation_id, user_id, venue_id, rating, content, images, anonymous,
+  reply, reply_time, created_at`
 
-D 模块只读的其他表列：`reservations(id, reservation_no, user_id, venue_id, reservation_date, start_time, end_time, status, amount, create_time, update_time)`、
-`venues(id, name, open_time, close_time, status)`、`users(id, username, real_name, role)`、`orders(id, amount, status)`。
+只读的其他表列：`reservations(id, user_id, venue_id, start_time, end_time, status, amount, created_at, updated_at)`、
+`venues(id, name, type, address, capacity, status)`、`venue_opening_rules(venue_id, start_time, end_time)`、
+`users(id, username, role)`、`orders(reservation_id, total_amount, status)`。
 
-表里没有外键也不影响 D 模块运行：业务校验在代码里做，唯一约束是最后一道防线，
-如果统一建表时某个唯一约束没法加，请告知，我把对应的兜底断言放宽（但并发保护会弱一层）。
+需要执行一次的**补充列**（不是重建表，只 ADD COLUMN）：
+
+```bash
+mysql -u root -p stdyroom < docs/db/d_add_appeal_reply.sql
+```
+
+再加一条唯一索引 `uk_violation_res_type(reservation_id, violation_type)`（脚本里已含），
+定时扫描的幂等性靠它兜底。回滚语句在脚本末尾，原有字段一个没动。
 
 ## 3. 接口清单
 
@@ -130,13 +141,15 @@ D 模块只读的其他表列：`reservations(id, reservation_no, user_id, venue
 
 ## 7. 运行步骤
 
-> 建库建表由小组统一负责，这里**不包含任何建表步骤**，只说明“表已就绪后怎么跑起来”。
+> 建库建表由小组统一负责，这里**不包含建表步骤**，只说明"表已就绪后怎么跑起来"。
 
 ```bash
-# 1. 配置数据源（application.properties 里取消注释，或直接给环境变量）
-export SPRING_DATASOURCE_URL=jdbc:postgresql://127.0.0.1:5432/studyroom
-export SPRING_DATASOURCE_USERNAME=postgres
-export SPRING_DATASOURCE_PASSWORD=你的密码
+# 0. 一次性：补申诉/回复列（只加列，附回滚）
+mysql -u root -p stdyroom < docs/db/d_add_appeal_reply.sql
+
+# 1. 数据源已在 application.properties 里配好（MySQL 8 / stdyroom / root），
+#    换机器时用环境变量覆盖，不用改文件：
+#    DB_URL / DB_USER / DB_PASSWORD
 
 # 2. 后端（Java 21）
 ./mvnw spring-boot:run
@@ -145,11 +158,17 @@ export SPRING_DATASOURCE_PASSWORD=你的密码
 cd studyroom-frontend && npm install && npm run dev
 ```
 
-本机已验证：`./mvnw test` 44 个用例全绿（测试用 H2 内存库自带建表，`src/test/resources/db/schema-h2.sql`
-只服务于测试，不参与部署）；`npm run build`（含 `vue-tsc` 类型检查）通过。
+本机实测：
 
-注意：如果统一建表时列名用了别的写法（比如驼峰列名），需要把 `application.properties` 里的
-`mybatis-plus.configuration.map-underscore-to-camel-case` 关掉，并告诉我，我调 Mapper 的列映射。
+- `./mvnw test` → **51 个用例全绿**。其中 44 个是 H2 + 固定时钟的规则测试，7 个是
+  `MySqlSmokeTest`，**直连真实 MySQL** 走完「生成码 → 签到 → 重放拦截 → 签退 → 评价 → 违规幂等 → 申诉 → 统计」
+- 应用启动正常，Tomcat 8080，Hikari 连库无异常
+- `npm run build`（含 `vue-tsc` 类型检查）通过
+
+> 注意：目前 HTTP 层的 D 接口会返回 **401**，原因是 A 同学的 `SecurityConfig` 是
+> `anyRequest().authenticated()`，而 `UserDetailsServiceImpl` 与登录逻辑都还是 TODO。
+> 这不是 D 的代码问题，等 A 接上 JWT 或临时放行 `/api/checkin/**`、`/api/reviews/**`、`/api/stats/**` 即可。
+> 详细清单见 `docs/D模块接入MySQL说明.md`。
 
 ## 8. 与组员的接口约定（联调前需要他们补齐的部分）
 
@@ -159,9 +178,11 @@ cd studyroom-frontend && npm install && npm run dev
    （`CurrentUserResolver` 两种都能解析）。届时前端 `request.ts` 里 `X-User-Id` 那段可以删掉。
 2. **B 同学（场地/预约/订单）**：本模块只读 `reservations` / `venues` / `orders` / `users`，
    通过 `CrossModuleQuery`（JdbcTemplate，只读 + 带前置状态的条件更新），
-   不改他的 Mapper / Service / 表结构。需要他保证：
+   不改他的 Mapper / Service / 表结构。**已按真实表实测通过**，需要他保持：
    - 预约状态用 `PENDING_PAY / PAID / CHECKED_IN / COMPLETED / CANCELLED / EXPIRED`
-   - `reservations` 表有 `update_time` 字段（我在 `PAID → CHECKED_IN`、`CHECKED_IN → COMPLETED` 时会更新它）
+   - 状态更新写 `updated_at`（不是 `update_time`，表里没这个列）
+   - 预约时段用 `start_time` / `end_time`（datetime），不要再拆 `reservation_date`
+   - 订单金额是 `total_amount`（不是 `amount`），收入统计读这个列
 3. **C 同学（AI 助手）**：`/api/agent/chat` 返回 `{conversationId, reply, usedTools}` 即可，前端已按这个结构渲染。
 4. **运营/核验身份**：D 模块的运营接口用 `CurrentUserResolver.requireStaff()` 判断，
    优先看 Security 里的 `ROLE_OPERATOR` / `ROLE_CHECKER`，其次查 `users.role`。
