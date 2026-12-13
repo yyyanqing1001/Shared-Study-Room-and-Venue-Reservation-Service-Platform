@@ -26,7 +26,7 @@ class ViolationAppealTest extends AbstractModuleTest {
     private CheckinService checkinService;
 
     private long violationIdOf(long reservationId, String type) {
-        return jdbc.queryForObject("SELECT id FROM violation_records WHERE reservation_id = ? AND violation_type = ?",
+        return jdbc.queryForObject("SELECT id FROM violation_records WHERE reservation_id = ? AND type = ?",
                 Long.class, reservationId, type);
     }
 
@@ -39,7 +39,7 @@ class ViolationAppealTest extends AbstractModuleTest {
 
         assertThat(created).isEqualTo(1);
         assertThat(reservationStatus(rid)).isEqualTo("EXPIRED");
-        assertThat(jdbc.queryForObject("SELECT violation_type FROM violation_records WHERE reservation_id = ?",
+        assertThat(jdbc.queryForObject("SELECT type FROM violation_records WHERE reservation_id = ?",
                 String.class, rid)).isEqualTo("NO_SHOW");
     }
 
@@ -47,28 +47,30 @@ class ViolationAppealTest extends AbstractModuleTest {
     @DisplayName("扫描对已经签到的预约不会误判爽约")
     void scanSkipsCheckedIn() {
         long rid = todayReservation(USER_A, VENUE_1, LocalTime.of(9, 0), LocalTime.of(11, 0), "PAID");
-        jdbc.update("INSERT INTO checkin_records (reservation_id, checkin_time, status, created_at) "
-                        + "VALUES (?,?,?,?)", rid, NOW.minusMinutes(40), "CHECKED_IN", NOW);
+        jdbc.update("INSERT INTO checkin_records (reservation_id, user_id, venue_id, checkin_time, "
+                        + "checkin_result, source, create_time, update_time) VALUES (?,?,?,?,?,?,?,?)",
+                rid, USER_A, VENUE_1, NOW.minusMinutes(40), "SUCCESS", "QR", NOW, NOW);
         jdbc.update("UPDATE reservations SET status = 'CHECKED_IN' WHERE id = ?", rid);
 
         checkinService.scanViolations();
 
-        assertThat(countRows("violation_records", "reservation_id = ? AND violation_type = 'NO_SHOW'", rid)).isZero();
+        assertThat(countRows("violation_records", "reservation_id = ? AND type = 'NO_SHOW'", rid)).isZero();
     }
 
     @Test
     @DisplayName("扫描发现超时未签退：自动签退并记 OVERTIME")
     void scanAutoCheckoutOverdue() {
         long rid = todayReservation(USER_A, VENUE_1, LocalTime.of(8, 0), LocalTime.of(8, 30), "CHECKED_IN");
-        jdbc.update("INSERT INTO checkin_records (reservation_id, checkin_time, status, created_at) "
-                        + "VALUES (?,?,?,?)", rid, NOW.minusHours(2), "CHECKED_IN", NOW);
+        jdbc.update("INSERT INTO checkin_records (reservation_id, user_id, venue_id, checkin_time, "
+                        + "checkin_result, source, create_time, update_time) VALUES (?,?,?,?,?,?,?,?)",
+                rid, USER_A, VENUE_1, NOW.minusHours(2), "SUCCESS", "QR", NOW, NOW);
 
         int created = checkinService.scanViolations();
 
         assertThat(created).isEqualTo(1);
         assertThat(reservationStatus(rid)).isEqualTo("COMPLETED");
-        assertThat(jdbc.queryForObject("SELECT status FROM checkin_records WHERE reservation_id = ?",
-                String.class, rid)).isEqualTo("COMPLETED");
+        assertThat(jdbc.queryForObject("SELECT checkout_result FROM checkin_records WHERE reservation_id = ?",
+                String.class, rid)).isEqualTo("AUTO_OVERTIME");
         assertThat(jdbc.queryForObject("SELECT checkout_time FROM checkin_records WHERE reservation_id = ?",
                 java.time.LocalDateTime.class, rid)).isNotNull();
     }
