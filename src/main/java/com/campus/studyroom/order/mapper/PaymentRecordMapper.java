@@ -1,7 +1,5 @@
 package com.campus.studyroom.order.mapper;
 
-import com.campus.studyroom.order.entity.PaymentRecord;
-
 /**
  * 支付流水表数据访问（B同学负责）。
  * MyBatis-Plus 依赖已就绪，下一步：

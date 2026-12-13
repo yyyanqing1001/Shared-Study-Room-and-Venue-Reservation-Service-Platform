@@ -1,7 +1,5 @@
 package com.campus.studyroom.reservation.mapper;
 
-import com.campus.studyroom.reservation.entity.ReservationLog;
-
 /**
  * 预约日志表数据访问（B同学负责）。
  * MyBatis-Plus 依赖已就绪，下一步：
