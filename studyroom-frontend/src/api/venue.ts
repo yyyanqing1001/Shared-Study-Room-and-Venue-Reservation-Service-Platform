@@ -38,8 +38,15 @@ export interface CalendarVO {
   slots: TimeSlot[]
 }
 
-export const getVenuesApi = (params: VenueQuery) => get<Venue[]>('/venues', params as Record<string, unknown>)
+export const getVenuesApi = (params: VenueQuery) => get<Venue[] | { list?: Venue[]; records?: Venue[] }>('/venues', params as Record<string, unknown>)
 export const getVenueApi = (id: number) => get<Venue>(`/venues/${id}`)
 export const getCalendarApi = (id: number, date: string) => get<CalendarVO>(`/venues/${id}/calendar`, { date })
 export const calculatePriceApi = (venueId: number, start: string, end: string) =>
   get<number>('/prices/calculate', { venueId, start, end })
+
+/** 场地列表接口可能返回数组，也可能返回分页对象，统一摊平成数组 */
+export function toVenueArray(payload: Venue[] | { list?: Venue[]; records?: Venue[] } | null | undefined): Venue[] {
+  if (!payload) return []
+  if (Array.isArray(payload)) return payload
+  return payload.list || payload.records || []
+}

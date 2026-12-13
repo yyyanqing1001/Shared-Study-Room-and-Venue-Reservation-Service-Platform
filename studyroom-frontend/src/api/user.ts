@@ -20,6 +20,12 @@ export interface UserVO {
   role: 'USER' | 'OPERATOR' | 'CHECKER'
 }
 
-export const loginApi = (data: LoginDTO) => post<UserVO>('/users/login', data)
+/** 登录返回值：A 同学接入 JWT 后会带 token；带不带都能兼容 */
+export interface LoginResult extends UserVO {
+  token?: string
+  accessToken?: string
+}
+
+export const loginApi = (data: LoginDTO) => post<LoginResult>('/users/login', data)
 export const registerApi = (data: RegisterDTO) => post<void>('/users/register', data)
 export const getUserApi = (id: number) => get<UserVO>(`/users/${id}`)

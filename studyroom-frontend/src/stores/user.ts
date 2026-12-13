@@ -1,5 +1,5 @@
-import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
+import { defineStore } from 'pinia'
 import type { UserVO } from '@/api/user'
 
 function readUser(): UserVO | null {
@@ -16,7 +16,15 @@ export const useUserStore = defineStore('user', () => {
   const userInfo = ref<UserVO | null>(readUser())
 
   const isLoggedIn = computed(() => Boolean(token.value))
-  const isAdmin = computed(() => userInfo.value?.role === 'OPERATOR' || userInfo.value?.role === 'CHECKER')
+  const isStaff = computed(() => {
+    const role = userInfo.value?.role
+    return role === 'OPERATOR' || role === 'CHECKER'
+  })
+  const displayName = computed(() => {
+    const user = userInfo.value
+    if (!user) return '未登录'
+    return user.realName || user.username || `用户${user.id ?? ''}`
+  })
 
   function setLogin(newToken: string, user: UserVO | null = null) {
     token.value = newToken
@@ -27,6 +35,11 @@ export const useUserStore = defineStore('user', () => {
     }
   }
 
+  function updateUser(user: UserVO) {
+    userInfo.value = user
+    localStorage.setItem('userInfo', JSON.stringify(user))
+  }
+
   function logout() {
     token.value = ''
     userInfo.value = null
@@ -34,5 +47,5 @@ export const useUserStore = defineStore('user', () => {
     localStorage.removeItem('userInfo')
   }
 
-  return { token, userInfo, isLoggedIn, isAdmin, setLogin, logout }
+  return { token, userInfo, isLoggedIn, isStaff, displayName, setLogin, updateUser, logout }
 })

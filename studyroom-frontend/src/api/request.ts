@@ -1,4 +1,5 @@
 import axios from 'axios'
+import { ElMessage } from 'element-plus'
 
 /** 后端统一返回结构，对应 com.campus.studyroom.common.Result */
 export interface ApiResult<T> {
@@ -18,6 +19,19 @@ request.interceptors.request.use((config) => {
   if (token) {
     config.headers.Authorization = `Bearer ${token}`
   }
+  // 联调兜底：A 同学的 JWT 接口未完成时，D 模块接口用 X-User-Id 识别当前用户。
+  // JWT 就绪后这段可整体删除，后端会优先使用 SecurityContext 里的身份。
+  const rawUser = localStorage.getItem('userInfo')
+  if (rawUser) {
+    try {
+      const user = JSON.parse(rawUser) as { id?: number }
+      if (user?.id) {
+        config.headers['X-User-Id'] = String(user.id)
+      }
+    } catch {
+      /* 忽略本地存储脏数据 */
+    }
+  }
   return config
 })
 
@@ -28,13 +42,22 @@ request.interceptors.response.use(
       if (result.code === 401) {
         localStorage.removeItem('token')
         localStorage.removeItem('userInfo')
-        window.location.href = '/login'
+        if (!window.location.pathname.startsWith('/login')) {
+          window.location.href = '/login'
+        }
       }
       return Promise.reject(new Error(result.message || '请求失败'))
     }
     return response
   },
-  (error) => Promise.reject(error)
+  (error) => {
+    const status = error?.response?.status
+    const body = error?.response?.data as ApiResult<unknown> | undefined
+    const message = body?.message
+      || (status === 401 ? '未登录或登录已过期' : status === 403 ? '没有权限' : error?.message)
+      || '网络异常，请稍后重试'
+    return Promise.reject(new Error(message))
+  }
 )
 
 async function unwrap<T>(promise: Promise<{ data: ApiResult<T> }>): Promise<T> {
@@ -46,12 +69,27 @@ export function get<T>(url: string, params?: Record<string, unknown>): Promise<T
   return unwrap(request.get<ApiResult<T>>(url, { params }))
 }
 
-export function post<T>(url: string, data?: unknown): Promise<T> {
-  return unwrap(request.post<ApiResult<T>>(url, data))
+export function post<T>(url: string, data?: unknown, params?: Record<string, unknown>): Promise<T> {
+  return unwrap(request.post<ApiResult<T>>(url, data, { params }))
 }
 
-export function del<T>(url: string): Promise<T> {
-  return unwrap(request.delete<ApiResult<T>>(url))
+export function put<T>(url: string, data?: unknown): Promise<T> {
+  return unwrap(request.put<ApiResult<T>>(url, data))
+}
+
+export function del<T>(url: string, params?: Record<string, unknown>): Promise<T> {
+  return unwrap(request.delete<ApiResult<T>>(url, { params }))
+}
+
+/** 统一错误提示，页面里 catch 之后调一次即可 */
+export function notifyError(error: unknown, fallback = '操作失败') {
+  const message = error instanceof Error ? error.message : fallback
+  ElMessage.error(message)
+}
+
+/** 统一成功提示 */
+export function notifySuccess(message = '操作成功') {
+  ElMessage.success(message)
 }
 
 export default request

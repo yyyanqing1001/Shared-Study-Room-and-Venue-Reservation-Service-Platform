@@ -1,48 +1,105 @@
 import { get, post } from './request'
 
+export interface PageVO<T> {
+  total: number
+  pageNum: number
+  pageSize: number
+  list: T[]
+}
+
 export interface CheckinDTO {
   token: string
+  source?: 'QR' | 'MANUAL' | 'CHECKER'
+}
+
+export interface CheckoutDTO {
+  token?: string
+  reservationId?: number
 }
 
 export interface CheckinVO {
   reservationId: number
   userId: number
-  checkinTime: string
+  reservationNo?: string
+  venueName?: string
+  reservationDate?: string
+  startTime?: string
+  endTime?: string
+  checkinTime?: string
+  checkoutTime?: string
+  stayMinutes?: number
+  late?: boolean
+  lateMinutes?: number
+  overstayMinutes?: number
+  action?: 'CHECK_IN' | 'CHECK_OUT'
+  status?: string
   success: boolean
   message: string
 }
 
-export interface ViolationDTO {
-  userId: number
+/** 一次性签到二维码（二维码内容就是 token，不含预约 ID） */
+export interface CheckinQrVO {
   reservationId: number
-  type: string
-  reason: string
-  penalty?: string
+  reservationNo: string
+  venueName: string
+  reservationDate: string
+  startTime: string
+  endTime: string
+  token: string
+  qrContent: string
+  qrImage: string
+  expireTime: string
+  createTime: string
 }
 
-export interface ReviewDTO {
-  venueId: number
+export type ViolationType = 'NO_SHOW' | 'OVERTIME' | 'LATE' | 'ABUSE'
+
+export interface ViolationVO {
+  id: number
+  userId: number
   reservationId?: number
-  rating: number
-  content?: string
-  images?: string
+  type: ViolationType
+  typeDesc: string
+  reason?: string
+  penalty?: string
+  status: 'EFFECTIVE' | 'REVOKED'
+  appealStatus: 'NONE' | 'PENDING' | 'APPROVED' | 'REJECTED'
+  appealStatusDesc?: string
+  appealReason?: string
+  appealTime?: string
+  appealHandleRemark?: string
+  appealHandleTime?: string
+  occurTime?: string
+  createTime?: string
+  reservationNo?: string
+  venueName?: string
+  username?: string
 }
 
-export interface StatsVO {
-  totalUsers: number
-  totalReservations: number
-  totalOrders: number
-  totalRevenue: number
-  averageRating: number
-  violationCount: number
+export interface ViolationQuery {
+  type?: string
+  status?: string
+  appealStatus?: string
+  userId?: number
+  mine?: boolean
+  pageNum?: number
+  pageSize?: number
 }
 
-// 签到（D同学）
-export const generateTokenApi = (reservationId: number) => post<string>('/checkin/token', { reservationId })
+// ---------------- 签到（D同学）
+export const generateTokenApi = (reservationId: number) =>
+  post<CheckinQrVO>('/checkin/token', { reservationId })
 export const checkinApi = (data: CheckinDTO) => post<CheckinVO>('/checkin', data)
-export const recordViolationApi = (data: ViolationDTO) => post<void>('/checkin/violation', data)
+export const checkoutApi = (data: CheckoutDTO) => post<CheckinVO>('/checkin/checkout', data)
+export const myCheckinRecordsApi = () => get<CheckinVO[]>('/checkin/records')
 
-// 评价与统计（D同学）
-export const submitReviewApi = (data: ReviewDTO) => post<void>('/reviews', data)
-export const getReviewsApi = (venueId: number) => get<unknown[]>('/reviews', { venueId })
-export const getStatsApi = () => get<StatsVO>('/stats/overview')
+// ---------------- 违规与申诉（D同学）
+export const listViolationsApi = (params: ViolationQuery) =>
+  get<PageVO<ViolationVO>>('/checkin/violations', params as Record<string, unknown>)
+export const appealApi = (id: number, reason: string) =>
+  post<void>(`/checkin/violations/${id}/appeal`, { reason })
+export const handleAppealApi = (id: number, approved: boolean, remark?: string) =>
+  post<void>(`/checkin/violations/${id}/handle`, { approved, remark })
+export const recordViolationApi = (data: { userId?: number; reservationId?: number; type: string; reason?: string; penalty?: string }) =>
+  post<void>('/checkin/violation', data)
+export const scanViolationsApi = () => post<number>('/checkin/scan')
