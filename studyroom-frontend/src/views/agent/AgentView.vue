@@ -81,6 +81,7 @@ function clear() {
   <div class="page">
     <div class="page-head">
       <div>
+        <div class="eyebrow">自然语言 · 工具调用</div>
         <h2>AI 预约助手</h2>
         <div class="sub">自然语言描述需求，助手会调用查场地、查可用性、算费用等工具</div>
       </div>
@@ -126,50 +127,89 @@ function clear() {
 
 <style scoped>
 .chat-body {
-  height: 420px;
+  height: 440px;
   overflow-y: auto;
-  padding: 8px 4px;
-  background: #fafbfd;
-  border: 1px solid var(--border);
-  border-radius: 12px;
+  padding: var(--s-lg) var(--s-xl);
+  background: var(--canvas-soft);
+  border: 1px solid var(--hairline);
+  border-radius: 0;
 }
 
-.chat-row { display: flex; gap: 10px; margin-bottom: 14px; }
+.chat-row { display: flex; gap: var(--s-sm); margin-bottom: var(--s-md); }
 .chat-row.user { flex-direction: row-reverse; }
 
 .avatar {
-  width: 32px;
-  height: 32px;
-  border-radius: 10px;
-  background: #e0e7ff;
-  color: #3730a3;
-  font-size: 12px;
+  width: 30px;
+  height: 30px;
+  border-radius: 0;
+  background: var(--canvas);
+  border: 1px solid var(--divider);
+  color: var(--ink-2);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0;
   display: flex;
   align-items: center;
   justify-content: center;
   flex: none;
 }
 
-.chat-row.user .avatar { background: #2f6fed; color: #fff; }
+.chat-row.user .avatar { background: var(--ink); border-color: var(--ink); color: #fff; }
 
 .bubble {
   max-width: 72%;
-  background: #fff;
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  padding: 10px 12px;
-  font-size: 13px;
-  line-height: 1.7;
+  background: var(--canvas);
+  border: 1px solid var(--divider);
+  border-radius: 8px;
+  padding: var(--s-sm) var(--s-md);
+  font-size: 14px;
+  line-height: 1.5;
+  letter-spacing: -0.28px;
+  color: var(--ink);
 }
 
-.chat-row.user .bubble { background: #2f6fed; border-color: #2f6fed; color: #fff; }
+.chat-row.user .bubble {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: #fff;
+  border-radius: 8px;
+}
 .bubble-text { white-space: pre-wrap; word-break: break-word; }
-.bubble-time { font-size: 11px; color: #9ca3af; margin-top: 6px; text-align: right; }
-.chat-row.user .bubble-time { color: #dbeafe; }
-.tools { margin-top: 6px; font-size: 11px; color: #6b7280; background: #f3f4f6; border-radius: 6px; padding: 4px 8px; }
+.bubble-time {
+  font-size: 11px;
+  color: var(--steel);
+  margin-top: 6px;
+  text-align: right;
+  letter-spacing: 0;
+}
+.chat-row.user .bubble-time { color: #bfbfbf; }
+.tools {
+  margin-top: var(--s-xs);
+  font-size: 11px;
+  letter-spacing: 0;
+  color: var(--ink-2);
+  background: var(--canvas-soft);
+  border-left: 2px solid var(--dji-primary);
+  padding: 4px 8px;
+}
+.chat-row.user .tools { background: rgba(255,255,255,.08); color: #d9d9d9; border-left-color: #fff; }
 
-.quick { display: flex; gap: 8px; flex-wrap: wrap; margin: 12px 0; }
+.quick {
+  display: flex;
+  gap: var(--s-xs);
+  flex-wrap: wrap;
+  margin: var(--s-md) 0;
+  padding-top: var(--s-md);
+  border-top: 1px solid var(--hairline);
+}
 .quick-tag { cursor: pointer; }
+.quick-tag:hover { border-color: var(--dji-primary); color: var(--dji-primary); }
 
-.chat-input { display: flex; gap: 10px; align-items: flex-end; }
+.chat-input {
+  display: flex;
+  gap: var(--s-sm);
+  align-items: flex-end;
+  padding-top: var(--s-md);
+  border-top: 1px solid var(--hairline);
+}
 </style>

@@ -192,12 +192,38 @@ onUnmounted(() => {
   <div class="page">
     <div class="page-head">
       <div>
+        <div class="eyebrow">到场核验 · 一次性凭证</div>
         <h2>扫码签到</h2>
         <div class="sub">一次性二维码 → 到场签到 → 离场签退，重复扫码会被后端拦截</div>
       </div>
       <el-button :loading="recordsLoading" @click="loadRecords">
         <el-icon><Refresh /></el-icon>刷新记录
       </el-button>
+    </div>
+
+    <!-- 流程条 -->
+    <div class="flow-band">
+      <div class="flow-step">
+        <span class="flow-num">01</span>
+        <div>
+          <div class="flow-title">生成签到码</div>
+          <div class="flow-desc">已支付的预约可生成一次性二维码，默认 10 分钟失效</div>
+        </div>
+      </div>
+      <div class="flow-step">
+        <span class="flow-num">02</span>
+        <div>
+          <div class="flow-title">到场扫码</div>
+          <div class="flow-desc">开始前 30 分钟起可核验，凭证用后即废</div>
+        </div>
+      </div>
+      <div class="flow-step">
+        <span class="flow-num">03</span>
+        <div>
+          <div class="flow-title">离场签退</div>
+          <div class="flow-desc">回填在场时长；超时未签退自动签退并记违规</div>
+        </div>
+      </div>
     </div>
 
     <div class="two-col">
@@ -267,7 +293,7 @@ onUnmounted(() => {
         <el-divider>离场签退</el-divider>
         <div class="inline-form">
           <el-input-number v-model="checkoutTarget.reservationId" :min="1" controls-position="right" placeholder="预约 ID" />
-          <el-button type="success" plain :loading="checkoutLoading" @click="doCheckout">签退</el-button>
+          <el-button type="primary" plain :loading="checkoutLoading" @click="doCheckout">签退</el-button>
         </div>
         <p class="muted" style="margin-top: 8px">超过预约结束时间仍未签退，系统会自动签退并记录超时违规。</p>
       </el-card>
@@ -304,12 +330,58 @@ onUnmounted(() => {
 </template>
 
 <style scoped>
-.two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
-@media (max-width: 1100px) { .two-col { grid-template-columns: 1fr; } }
-.inline-form { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
-.scan-box { display: flex; flex-direction: column; align-items: flex-start; }
-.scan-video { width: 100%; max-width: 320px; height: 220px; background: #000; border-radius: 10px; object-fit: cover; }
-.scan-entry { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
-.qr-info { flex: 1; min-width: 180px; font-size: 13px; }
-.qr-info p { margin: 0 0 6px; }
+.flow-band {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1px;
+  background: var(--divider);
+  border: 1px solid var(--divider);
+  margin-bottom: var(--s-xl);
+}
+.flow-step {
+  background: var(--canvas-soft);
+  padding: var(--s-md) var(--s-xl);
+  display: flex;
+  gap: var(--s-sm);
+  align-items: flex-start;
+}
+.flow-num {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--steel);
+  letter-spacing: 0;
+  padding-top: 2px;
+}
+.flow-title {
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: -0.32px;
+  color: var(--ink);
+}
+.flow-desc {
+  font-size: 12px;
+  color: var(--ink-2);
+  letter-spacing: -0.24px;
+  line-height: 1.5;
+  margin-top: 2px;
+}
+
+.two-col { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-md); }
+@media (max-width: 1100px) {
+  .two-col { grid-template-columns: 1fr; }
+  .flow-band { grid-template-columns: 1fr; }
+}
+.inline-form { display: flex; gap: var(--s-sm); align-items: center; flex-wrap: wrap; }
+.scan-box { display: flex; flex-direction: column; align-items: flex-start; gap: var(--s-sm); }
+.scan-video {
+  width: 100%;
+  max-width: 320px;
+  height: 220px;
+  background: var(--media-black);
+  border-radius: 0;
+  object-fit: cover;
+}
+.scan-entry { display: flex; align-items: center; gap: var(--s-md); flex-wrap: wrap; }
+.qr-info { flex: 1; min-width: 180px; font-size: 14px; letter-spacing: -0.28px; }
+.qr-info p { margin: 0 0 8px; }
 </style>

@@ -97,6 +97,7 @@ onMounted(loadVenue)
   <div class="page">
     <div class="page-head">
       <div>
+        <div class="eyebrow">确认时段 · 生成订单</div>
         <h2>新建预约</h2>
         <div class="sub">确认时段后创建预约单并生成订单</div>
       </div>
@@ -148,6 +149,20 @@ onMounted(loadVenue)
 </template>
 
 <style scoped>
-.price { font-size: 20px; font-weight: 700; color: #2f6fed; }
-.notes { margin: 0; padding-left: 18px; color: #4b5563; font-size: 13px; line-height: 1.9; }
+.price {
+  font-size: 24px;
+  font-weight: 600;
+  letter-spacing: -0.72px;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+.notes {
+  margin: 0;
+  padding-left: 18px;
+  color: var(--ink-2);
+  font-size: 14px;
+  letter-spacing: -0.28px;
+  line-height: 1.8;
+}
+.notes li::marker { color: var(--steel); }
 </style>
