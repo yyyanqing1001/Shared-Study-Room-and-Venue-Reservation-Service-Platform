@@ -7,6 +7,8 @@ export interface CreateReservationDTO {
   endTime: string
 }
 
+export type ReservationStatus = 'PENDING_PAY' | 'PAID' | 'CHECKED_IN' | 'COMPLETED' | 'CANCELLED' | 'EXPIRED'
+
 export interface ReservationVO {
   id: number
   reservationNo: string
@@ -15,9 +17,11 @@ export interface ReservationVO {
   reservationDate: string
   startTime: string
   endTime: string
-  status: 'PENDING_PAY' | 'PAID' | 'CHECKED_IN' | 'COMPLETED' | 'CANCELLED' | 'EXPIRED'
+  status: ReservationStatus
   amount: number
 }
+
+export type OrderStatus = 'PENDING_PAY' | 'PAID' | 'REFUNDING' | 'REFUNDED' | 'CLOSED'
 
 export interface OrderVO {
   id: number
@@ -27,7 +31,7 @@ export interface OrderVO {
   startTime: string
   endTime: string
   amount: number
-  status: 'PENDING_PAY' | 'PAID' | 'REFUNDING' | 'REFUNDED' | 'CLOSED'
+  status: OrderStatus
   createTime: string
 }
 
@@ -43,7 +47,8 @@ export const getReservationApi = (id: number) => get<ReservationVO>(`/reservatio
 export const getMyReservationsApi = () => get<ReservationVO[]>('/reservations/mine')
 
 // 订单与支付（B同学）
-export const createOrderApi = (reservationId: number) => post<OrderVO>('/orders', { reservationId })
+// 注意：后端 OrderController.create 用的是 @RequestParam Long reservationId
+export const createOrderApi = (reservationId: number) => post<OrderVO>('/orders', undefined, { reservationId })
 export const payOrderApi = (data: PayDTO) => post<OrderVO>('/orders/pay', data)
-export const refundOrderApi = (id: number, reason: string) => post<void>(`/orders/${id}/refund?reason=${encodeURIComponent(reason)}`)
+export const refundOrderApi = (id: number, reason: string) => post<void>(`/orders/${id}/refund`, undefined, { reason })
 export const getOrderApi = (orderNo: string) => get<OrderVO>(`/orders/${orderNo}`)
