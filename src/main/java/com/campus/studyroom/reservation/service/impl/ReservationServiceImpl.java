@@ -34,6 +34,7 @@ import java.util.concurrent.ConcurrentHashMap;
  *
  * 依赖：ReservationMapper、ReservationLogMapper、PriceService（A）、VenueService（A）。
  * 核心：时段冲突检测 + 并发控制 + 状态流转 + 日志留痕。
+ * 维护：ljy
  */
 @Service
 @RequiredArgsConstructor

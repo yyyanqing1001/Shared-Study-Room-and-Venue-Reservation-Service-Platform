@@ -30,6 +30,7 @@ import java.util.UUID;
  *
  * 依赖：OrderMapper、PaymentRecordMapper、RefundMapper、ReservationMapper、VenueService（A）。
  * 状态流转：PENDING_PAY → PAID → REFUNDED；PENDING_PAY → CLOSED（超时/取消）。
+ * 维护：ljy
  */
 @Service
 @RequiredArgsConstructor

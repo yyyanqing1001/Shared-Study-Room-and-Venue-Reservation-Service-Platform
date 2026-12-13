@@ -13,6 +13,8 @@ import java.time.LocalTime;
  * 预约表数据访问（B同学负责）。
  * 冲突检测：同场地、同日期、状态非 CANCELLED/EXPIRED，
  * 且时间区间重叠（已有.start < 新.end AND 已有.end > 新.start）即视为冲突。
+ * 继承 BaseMapper 后自动获得 insert/updateById/selectById/selectList 等 CRUD 方法。
+ * 维护：ljy
  */
 @Mapper
 public interface ReservationMapper extends BaseMapper<Reservation> {
