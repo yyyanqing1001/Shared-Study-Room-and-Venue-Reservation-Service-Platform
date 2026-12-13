@@ -1,11 +1,14 @@
 package com.campus.studyroom.reservation.mapper;
 
+import com.baomidou.mybatisplus.core.mapper.BaseMapper;
+import com.campus.studyroom.reservation.entity.ReservationLog;
+import org.apache.ibatis.annotations.Mapper;
+
 /**
  * 预约日志表数据访问（B同学负责）。
- * MyBatis-Plus 依赖已就绪，下一步：
- *   1. 加 @Mapper 注解并继承 BaseMapper<ReservationLog>；
- *   2. 每次状态变更（创建/支付/取消/超时）都写一条日志，记录 action、
- *      fromStatus、toStatus、operatorId，供审计和问题排查。
+ * 每次状态变更（创建/支付/取消/超时）写一条日志，记录 action、fromStatus、toStatus、operatorId。
+ * 维护：ljy
  */
-public interface ReservationLogMapper {
+@Mapper
+public interface ReservationLogMapper extends BaseMapper<ReservationLog> {
 }
