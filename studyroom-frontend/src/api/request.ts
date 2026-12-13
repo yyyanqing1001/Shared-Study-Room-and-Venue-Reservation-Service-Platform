@@ -82,9 +82,17 @@ export function del<T>(url: string, params?: Record<string, unknown>): Promise<T
 }
 
 /** 统一错误提示，页面里 catch 之后调一次即可 */
+const TECH_PREFIX = /^(Request failed|Network Error|timeout of|Cannot read|Unexpected token|Failed to fetch|ERR_)/i
+const HAS_CN = /[\u4e00-\u9fa5]/
+
+/**
+ * 统一错误提示：后端返回的中文业务信息原样展示；
+ * 纯技术性消息（HTTP 500、网络错误等）换成中文兜底，不把英文堆栈丢给用户。
+ */
 export function notifyError(error: unknown, fallback = '操作失败') {
-  const message = error instanceof Error ? error.message : fallback
-  ElMessage.error(message)
+  const raw = error instanceof Error ? error.message : ''
+  const isTechnical = !raw || TECH_PREFIX.test(raw) || !HAS_CN.test(raw)
+  ElMessage.error(isTechnical ? `${fallback}，请稍后再试或检查后端是否已启动` : raw)
 }
 
 /** 统一成功提示 */

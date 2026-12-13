@@ -17,6 +17,34 @@ const trendRef = ref<HTMLDivElement | null>(null)
 const heatRef = ref<HTMLDivElement | null>(null)
 const hotRef = ref<HTMLDivElement | null>(null)
 
+/* DJI 图表主题：细线、灰轴、蓝为主色 */
+echarts.registerTheme('dji', {
+  color: ['#0070d5', '#4a95e0', '#be4e04', '#2b7a4b', '#8c8c8c'],
+  backgroundColor: 'transparent',
+  textStyle: { color: '#595959', fontFamily: '"Open Sans", "Microsoft YaHei", sans-serif' },
+  title: { textStyle: { color: '#262626', fontWeight: 400, fontSize: 14 } },
+  legend: { textStyle: { color: '#595959', fontSize: 12 } },
+  tooltip: {
+    backgroundColor: '#ffffff',
+    borderColor: '#e8e8e8',
+    borderWidth: 1,
+    textStyle: { color: '#262626', fontSize: 12 },
+    extraCssText: 'box-shadow: 0 8px 24px rgba(0,0,0,.1); border-radius: 8px;'
+  },
+  categoryAxis: {
+    axisLine: { lineStyle: { color: '#e8e8e8' } },
+    axisTick: { show: false },
+    axisLabel: { color: '#8c8c8c', fontSize: 12 },
+    splitLine: { show: false }
+  },
+  valueAxis: {
+    axisLine: { show: false },
+    axisTick: { show: false },
+    axisLabel: { color: '#8c8c8c', fontSize: 12 },
+    splitLine: { lineStyle: { color: '#f0f0f0' } }
+  }
+})
+
 let usageChart: echarts.ECharts | null = null
 let trendChart: echarts.ECharts | null = null
 let heatChart: echarts.ECharts | null = null
@@ -53,7 +81,7 @@ function render() {
 
 function renderUsage(payload: DashboardVO) {
   if (!usageRef.value) return
-  usageChart = usageChart || echarts.init(usageRef.value)
+  usageChart = usageChart || echarts.init(usageRef.value, 'dji')
   const names = payload.venueUsage.map((item) => item.venueName || `场地${item.venueId}`)
   const rates = payload.venueUsage.map((item) => Number(item.utilizationRate ?? 0))
   const counts = payload.venueUsage.map((item) => item.reservationCount)
@@ -76,7 +104,7 @@ function renderUsage(payload: DashboardVO) {
           type: 'bar',
           data: rates.map((value, index) => ({
             value,
-            itemStyle: { color: value >= 60 ? '#2f6fed' : value >= 30 ? '#6ea8fe' : '#c7dbff' }
+            itemStyle: { color: value >= 60 ? '#0070d5' : value >= 30 ? '#4a95e0' : '#b3d3f1' }
           })),
           barWidth: 18,
           label: { show: true, position: 'right', formatter: '{c}%' },
@@ -85,7 +113,7 @@ function renderUsage(payload: DashboardVO) {
       ],
       title: {
         text: `场地使用率（${payload.from} ~ ${payload.to}，共 ${counts.reduce((sum, n) => sum + n, 0)} 笔）`,
-        textStyle: { fontSize: 13, color: '#6b7280', fontWeight: 'normal' }
+        textStyle: { fontSize: 13, color: '#595959', fontWeight: 'normal' }
       }
     },
     true
@@ -94,7 +122,7 @@ function renderUsage(payload: DashboardVO) {
 
 function renderTrend(payload: DashboardVO) {
   if (!trendRef.value) return
-  trendChart = trendChart || echarts.init(trendRef.value)
+  trendChart = trendChart || echarts.init(trendRef.value, 'dji')
   const dates = payload.dailyTrend.map((item) => item.date)
   const counts = payload.dailyTrend.map((item) => item.reservationCount)
   const minutes = payload.dailyTrend.map((item) => Number(item.bookedMinutes ?? 0))
@@ -109,12 +137,12 @@ function renderTrend(payload: DashboardVO) {
         { type: 'value', name: '分钟' }
       ],
       series: [
-        { name: '预约笔数', type: 'bar', data: counts, barMaxWidth: 18, itemStyle: { color: '#2f6fed' } },
-        { name: '占用时长(分钟)', type: 'line', yAxisIndex: 1, smooth: true, data: minutes, itemStyle: { color: '#f59e0b' } }
+        { name: '预约笔数', type: 'bar', data: counts, barMaxWidth: 18, itemStyle: { color: '#0070d5' } },
+        { name: '占用时长(分钟)', type: 'line', yAxisIndex: 1, smooth: true, data: minutes, itemStyle: { color: '#be4e04' } }
       ],
       title: {
         text: '每日预约趋势',
-        textStyle: { fontSize: 13, color: '#6b7280', fontWeight: 'normal' }
+        textStyle: { fontSize: 13, color: '#595959', fontWeight: 'normal' }
       }
     },
     true
@@ -123,7 +151,7 @@ function renderTrend(payload: DashboardVO) {
 
 function renderHeat(payload: DashboardVO) {
   if (!heatRef.value) return
-  heatChart = heatChart || echarts.init(heatRef.value)
+  heatChart = heatChart || echarts.init(heatRef.value, 'dji')
   const hours = payload.hourlyHeat.map((item) => item.label)
   const counts = payload.hourlyHeat.map((item) => item.reservationCount)
   const minutes = payload.hourlyHeat.map((item) => Number(item.bookedMinutes ?? 0))
@@ -145,7 +173,7 @@ function renderHeat(payload: DashboardVO) {
         show: false,
         min: 0,
         max: Math.max(1, ...minutes),
-        inRange: { color: ['#dbeafe', '#93c5fd', '#3b82f6', '#1d4ed8'] }
+        inRange: { color: ['#f4f7fb', '#cce1f5', '#80b6e8', '#0070d5'] }
       },
       series: [
         {
@@ -156,7 +184,7 @@ function renderHeat(payload: DashboardVO) {
       ],
       title: {
         text: '按小时热门时段（柱高=占用分钟）',
-        textStyle: { fontSize: 13, color: '#6b7280', fontWeight: 'normal' }
+        textStyle: { fontSize: 13, color: '#595959', fontWeight: 'normal' }
       }
     },
     true
@@ -165,7 +193,7 @@ function renderHeat(payload: DashboardVO) {
 
 function renderHot(payload: DashboardVO) {
   if (!hotRef.value) return
-  hotChart = hotChart || echarts.init(hotRef.value)
+  hotChart = hotChart || echarts.init(hotRef.value, 'dji')
   const labels = payload.hotSlots.map((item) => item.label).reverse()
   const counts = payload.hotSlots.map((item) => item.reservationCount).reverse()
   hotChart.setOption(
@@ -179,13 +207,13 @@ function renderHot(payload: DashboardVO) {
           type: 'bar',
           data: counts,
           barWidth: 16,
-          itemStyle: { color: '#10b981' },
+          itemStyle: { color: '#2b7a4b' },
           label: { show: true, position: 'right' }
         }
       ],
       title: {
         text: '热门开始时段 Top 10',
-        textStyle: { fontSize: 13, color: '#6b7280', fontWeight: 'normal' }
+        textStyle: { fontSize: 13, color: '#595959', fontWeight: 'normal' }
       }
     },
     true
@@ -262,8 +290,30 @@ onUnmounted(() => {
 </template>
 
 <style scoped>
-.toolbar { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; flex-wrap: wrap; }
-.chart-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
-.chart-box { background: #fff; border: 1px solid var(--border); border-radius: 12px; padding: 10px; }
-@media (max-width: 1100px) { .chart-grid { grid-template-columns: 1fr; } }
+.toolbar {
+  display: flex;
+  align-items: center;
+  gap: var(--s-sm);
+  margin-bottom: var(--s-md);
+  flex-wrap: wrap;
+}
+.toolbar :deep(.el-date-editor) { width: 300px !important; }
+.toolbar .muted { margin-right: auto; }
+
+.chart-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--s-md);
+}
+.chart-box {
+  background: var(--canvas);
+  border: 1px solid var(--divider);
+  border-radius: 0;
+  padding: var(--s-md);
+  min-height: 340px;
+}
+@media (max-width: 1100px) {
+  .chart-grid { grid-template-columns: 1fr; }
+  .toolbar :deep(.el-date-editor) { width: 100% !important; }
+}
 </style>

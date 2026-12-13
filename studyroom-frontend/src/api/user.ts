@@ -1,3 +1,10 @@
+/**
+ * 归属：A 同学 · 用户与鉴权
+ * 后端接口：POST /users/login · POST /users/register · GET /users/{id}
+ *
+ * 维护约定：页面组件只从这里 import 函数，不直接写 URL。
+ * 后端改路径 / 改字段时，只改本文件即可，界面无需调整。
+ */
 import { get, post } from './request'
 
 export interface LoginDTO {

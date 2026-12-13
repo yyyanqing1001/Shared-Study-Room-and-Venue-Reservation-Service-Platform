@@ -47,6 +47,7 @@ onMounted(load)
   <div class="page">
     <div class="page-head">
       <div>
+        <div class="eyebrow">运营视角 · 指标与治理</div>
         <h2>运营后台</h2>
         <div class="sub">使用率、热门时段、违规处理一站查看</div>
       </div>
@@ -91,7 +92,7 @@ onMounted(load)
       </div>
     </div>
 
-    <el-card class="section-card" shadow="never">
+    <div class="admin-tabs">
       <el-tabs v-model="active">
         <el-tab-pane label="统计分析" name="stats">
           <StatsChart v-if="active === 'stats'" />
@@ -106,6 +107,6 @@ onMounted(load)
           <RuleManage v-if="active === 'rules'" />
         </el-tab-pane>
       </el-tabs>
-    </el-card>
+    </div>
   </div>
 </template>

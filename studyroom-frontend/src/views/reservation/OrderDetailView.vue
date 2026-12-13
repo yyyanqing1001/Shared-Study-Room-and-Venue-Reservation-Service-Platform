@@ -78,6 +78,7 @@ onMounted(load)
   <div class="page">
     <div class="page-head">
       <div>
+        <div class="eyebrow">支付凭证 · 签到入口</div>
         <h2>订单详情</h2>
         <div class="sub">订单号 {{ orderNo }}</div>
       </div>
@@ -107,7 +108,7 @@ onMounted(load)
             模拟支付
           </el-button>
           <el-button v-if="order.status === 'PAID'" type="warning" plain @click="refund">申请退款</el-button>
-          <el-button v-if="order.status === 'PAID'" type="success" plain @click="router.push({ name: 'myReservations' })">
+          <el-button v-if="order.status === 'PAID'" type="primary" plain @click="router.push({ name: 'myReservations' })">
             去生成签到码
           </el-button>
         </div>
@@ -119,6 +120,17 @@ onMounted(load)
 </template>
 
 <style scoped>
-.amount { font-size: 18px; font-weight: 700; color: #2f6fed; }
-.actions { margin: 18px 0 10px; display: flex; gap: 10px; }
+.amount {
+  font-size: 26px;
+  font-weight: 600;
+  letter-spacing: -0.72px;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+.actions {
+  margin: var(--s-lg) 0 var(--s-sm);
+  display: flex;
+  gap: var(--s-xs);
+  flex-wrap: wrap;
+}
 </style>

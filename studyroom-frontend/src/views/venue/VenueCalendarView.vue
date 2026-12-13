@@ -131,10 +131,10 @@ onMounted(async () => {
   <div class="page">
     <div class="page-head">
       <div>
+        <div class="eyebrow">{{ venue?.location || '场地' }} · {{ venue?.capacity ?? '-' }} 人</div>
         <h2>{{ venue?.name || '场地日历' }}</h2>
         <div class="sub">
-          {{ venue?.location || '' }} · 可容纳 {{ venue?.capacity ?? '-' }} 人 ·
-          开放 {{ formatTime(venue?.openTime) }} - {{ formatTime(venue?.closeTime) }}
+          开放 {{ formatTime(venue?.openTime) }} - {{ formatTime(venue?.closeTime) }} · 点起始时段再点结束时段即可选连续档期
         </div>
       </div>
       <el-button @click="router.back()">返回列表</el-button>
@@ -213,13 +213,46 @@ onMounted(async () => {
 </template>
 
 <style scoped>
-.date-bar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
-.card-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
-.slot-foot { margin-top: 16px; display: flex; justify-content: flex-end; }
-.review-list { display: flex; flex-direction: column; gap: 14px; }
-.review-item { border-bottom: 1px dashed var(--border); padding-bottom: 12px; }
-.review-item:last-child { border-bottom: 0; }
-.review-head { display: flex; align-items: center; gap: 10px; }
-.review-content { margin: 6px 0 0; font-size: 13px; color: #374151; }
-.review-reply { margin: 6px 0 0; font-size: 12px; color: #6b7280; background: #f8fafc; padding: 6px 10px; border-radius: 8px; }
+.date-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--s-sm);
+  flex-wrap: wrap;
+}
+.card-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--s-sm);
+}
+.slot-foot {
+  margin-top: var(--s-xl);
+  padding-top: var(--s-lg);
+  border-top: 1px solid var(--hairline);
+  display: flex;
+  justify-content: flex-end;
+}
+.review-list { display: flex; flex-direction: column; }
+.review-item {
+  border-bottom: 1px solid var(--hairline);
+  padding: var(--s-md) 0;
+}
+.review-item:last-child { border-bottom: 0; padding-bottom: 0; }
+.review-head { display: flex; align-items: center; gap: var(--s-sm); }
+.review-content {
+  margin: 6px 0 0;
+  font-size: 14px;
+  line-height: 1.5;
+  letter-spacing: -0.28px;
+  color: var(--ink);
+}
+.review-reply {
+  margin: var(--s-xs) 0 0;
+  font-size: 12px;
+  color: var(--ink-2);
+  background: var(--canvas-soft);
+  padding: var(--s-xs) var(--s-sm);
+  border-left: 2px solid var(--dji-primary);
+  letter-spacing: -0.24px;
+}
 </style>

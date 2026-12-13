@@ -21,6 +21,12 @@ const routes: RouteRecordRaw[] = [
       { path: 'violations', name: 'violations', component: () => import('@/views/checkin/ViolationView.vue'), meta: { title: '违规与申诉' } },
       { path: 'reviews', name: 'reviews', component: () => import('@/views/review/ReviewCenterView.vue'), meta: { title: '评价中心' } },
       { path: 'agent', name: 'agent', component: () => import('@/views/agent/AgentView.vue'), meta: { title: 'AI 预约助手' } },
+      {
+        path: 'account',
+        name: 'account',
+        component: () => import('@/views/account/ProfileView.vue'),
+        meta: { title: '个人中心 · 功能入口' }
+      },
       { path: 'admin', name: 'admin', component: () => import('@/views/admin/AdminView.vue'), meta: { title: '运营后台', staff: true } }
     ]
   },
