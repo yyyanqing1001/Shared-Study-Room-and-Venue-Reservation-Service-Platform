@@ -1,5 +1,8 @@
 package com.campus.studyroom.reservation.entity;
 
+import com.baomidou.mybatisplus.annotation.IdType;
+import com.baomidou.mybatisplus.annotation.TableId;
+import com.baomidou.mybatisplus.annotation.TableName;
 import com.campus.studyroom.common.enums.ReservationStatus;
 import lombok.Data;
 
@@ -9,8 +12,10 @@ import java.time.LocalDateTime;
 import java.time.LocalTime;
 
 @Data
+@TableName("reservations")
 public class Reservation {
 
+    @TableId(type = IdType.AUTO)
     private Long id;
     private String reservationNo;
     private Long userId;
