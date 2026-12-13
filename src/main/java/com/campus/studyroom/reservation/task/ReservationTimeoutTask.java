@@ -25,6 +25,7 @@ import java.util.List;
  * 规则：预约创建时写入 expireTime（默认 15 分钟）。到期仍未支付（PENDING_PAY）的预约，
  * 自动置为 EXPIRED，同时把关联订单置为 CLOSED，释放该时段供他人预约。
  * 每 60 秒扫描一次；生产可改为分布式定时任务（如 XXL-JOB）避免多实例重复执行。
+ * 维护：ljy
  */
 @Slf4j
 @Component

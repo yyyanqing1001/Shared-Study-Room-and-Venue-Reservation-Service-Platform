@@ -7,6 +7,7 @@ import com.campus.studyroom.order.dto.PayDTO;
  * 订单服务接口（B同学负责）。
  * 签名对外冻结：被 OrderController、C 同学 AI 工具（queryOrder）、前端订单页共同依赖。
  * 状态流转：PENDING_PAY → PAID → REFUNDED；PENDING_PAY → CLOSED（超时/取消）。
+ * 维护：ljy
  */
 public interface OrderService {
 

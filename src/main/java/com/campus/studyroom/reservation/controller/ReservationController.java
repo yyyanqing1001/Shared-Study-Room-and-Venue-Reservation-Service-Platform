@@ -19,6 +19,7 @@ import org.springframework.web.bind.annotation.RestController;
  *
  * 说明：Controller 只做参数接收与转发，业务规则全部在 ReservationServiceImpl。
  * 当前 userId 暂以 1L 占位，待 A 的 Security+JWT 接入后，统一从登录上下文获取。
+ * 维护：ljy
  */
 @RestController
 @RequestMapping("/api/reservations")
