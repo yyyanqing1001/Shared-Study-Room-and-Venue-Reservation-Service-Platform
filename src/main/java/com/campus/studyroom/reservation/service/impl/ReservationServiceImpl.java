@@ -129,6 +129,50 @@ public class ReservationServiceImpl implements ReservationService {
     }
 
     @Override
+    @Transactional(rollbackFor = Exception.class)
+    public ReservationVO update(Long reservationId, Long userId, CreateReservationDTO dto) {
+        Reservation reservation = reservationMapper.selectById(reservationId);
+        if (reservation == null) {
+            throw new BizException(ResultCode.NOT_FOUND.getCode(), "预约不存在");
+        }
+        if (!reservation.getUserId().equals(userId)) {
+            throw new BizException(ResultCode.FORBIDDEN.getCode(), "无权修改他人的预约");
+        }
+        // 仅待支付状态可修改时段，已支付需先退款
+        if (reservation.getStatus() != ReservationStatus.PENDING_PAY) {
+            throw new BizException(ResultCode.PARAM_ERROR.getCode(), "仅待支付预约可修改");
+        }
+        validateTime(dto);
+
+        Venue venue = tryGetVenue(dto.getVenueId());
+        String lockKey = dto.getVenueId() + ":" + dto.getReservationDate();
+        Object lock = locks.computeIfAbsent(lockKey, k -> new Object());
+        synchronized (lock) {
+            int conflict = reservationMapper.countConflict(
+                    dto.getVenueId(), dto.getReservationDate(), dto.getStartTime(), dto.getEndTime());
+            if (conflict > 0) {
+                throw new BizException(ResultCode.RESERVATION_CONFLICT);
+            }
+
+            BigDecimal amount = calculateAmount(dto, venue);
+            LocalDateTime now = LocalDateTime.now();
+            reservation.setVenueId(dto.getVenueId());
+            reservation.setReservationDate(dto.getReservationDate());
+            reservation.setStartTime(dto.getStartTime());
+            reservation.setEndTime(dto.getEndTime());
+            reservation.setAmount(amount);
+            reservation.setExpireTime(now.plusMinutes(PAY_TIMEOUT_MINUTES));
+            reservation.setUpdateTime(now);
+            reservationMapper.updateById(reservation);
+
+            writeLog(reservationId, "UPDATE", ReservationStatus.PENDING_PAY,
+                    ReservationStatus.PENDING_PAY, userId, "修改预约时段");
+
+            return toVO(reservation, venue);
+        }
+    }
+
+    @Override
     public ReservationVO getById(Long reservationId) {
         Reservation reservation = reservationMapper.selectById(reservationId);
         if (reservation == null) {
