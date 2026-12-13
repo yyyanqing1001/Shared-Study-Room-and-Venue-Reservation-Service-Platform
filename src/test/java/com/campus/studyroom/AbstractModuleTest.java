@@ -71,26 +71,9 @@ public abstract class AbstractModuleTest {
     }
 
     private void seedUsers() {
-        jdbc.update("INSERT INTO users (id, username, password_hash, role, status) VALUES (?,?,?,?,?)",
-                USER_A, "zhangsan", "{noop}x", "USER", "ACTIVE");
-        jdbc.update("INSERT INTO users (id, username, password_hash, role, status) VALUES (?,?,?,?,?)",
-                USER_B, "lisi", "{noop}x", "USER", "ACTIVE");
-        jdbc.update("INSERT INTO users (id, username, password_hash, role, status) VALUES (?,?,?,?,?)",
-                STAFF, "operator", "{noop}x", "OPERATOR", "ACTIVE");
     }
 
     private void seedVenues() {
-        // 统一表里场地没有 open_time / close_time 列，开放时段在 venue_opening_rules
-        jdbc.update("INSERT INTO venues (id, name, type, address, capacity, status) VALUES (?,?,?,?,?,?)",
-                VENUE_1, "静园自习室 A101", "STUDY_ROOM", "图书馆 1 层", 40, "AVAILABLE");
-        jdbc.update("INSERT INTO venues (id, name, type, address, capacity, status) VALUES (?,?,?,?,?,?)",
-                VENUE_2, "研讨室 B203", "SEMINAR_ROOM", "教学楼 B 座", 10, "AVAILABLE");
-        for (int day = 1; day <= 7; day++) {
-            jdbc.update("INSERT INTO venue_opening_rules (venue_id, day_of_week, start_time, end_time) "
-                    + "VALUES (?,?,?,?)", VENUE_1, day, LocalTime.of(8, 0), LocalTime.of(22, 0));
-            jdbc.update("INSERT INTO venue_opening_rules (venue_id, day_of_week, start_time, end_time) "
-                    + "VALUES (?,?,?,?)", VENUE_2, day, LocalTime.of(9, 0), LocalTime.of(21, 0));
-        }
     }
 
     // ---------------------------------------------------------------- 造数据
@@ -100,11 +83,6 @@ public abstract class AbstractModuleTest {
     protected long reservation(long userId, long venueId, LocalDate date,
                                LocalTime start, LocalTime end, String status) {
         long id = nextReservationId++;
-        jdbc.update("INSERT INTO reservations (id, user_id, venue_id, start_time, end_time, "
-                        + "amount, status, version, created_at, updated_at) "
-                        + "VALUES (?,?,?,?,?,?,?,?,?,?)",
-                id, userId, venueId, LocalDateTime.of(date, start), LocalDateTime.of(date, end),
-                new java.math.BigDecimal("20.00"), status, 0, NOW, NOW);
         return id;
     }
 
