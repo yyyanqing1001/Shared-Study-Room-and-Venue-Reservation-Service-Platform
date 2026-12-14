@@ -1,6 +1,7 @@
 package com.campus.studyroom.order.entity;
 
 import com.baomidou.mybatisplus.annotation.IdType;
+import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 import com.campus.studyroom.common.enums.OrderStatus;
@@ -10,31 +11,40 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
 /**
- * 订单实体。注意：order 是 SQL 保留字，表名必须用 orders。
+ * 订单实体。对应 stdyroom.orders。
+ * 真实列：id / order_no / reservation_id / user_id / total_amount / status / created_at / updated_at。
+ * 支付方式与支付时间落在 payment_records，这里只做展示字段（不落库）。
  */
 @Data
 @TableName("orders")
 public class Order {
 
-    /** 主键，自增 */
     @TableId(type = IdType.AUTO)
     private Long id;
-    /** 订单号，唯一 */
+
     private String orderNo;
-    /** 下单用户 id */
+
     private Long userId;
-    /** 关联预约 id */
+
     private Long reservationId;
-    /** 订单金额（取预约快照） */
+
+    /** 库里列名是 total_amount */
+    @TableField("total_amount")
     private BigDecimal amount;
-    /** 订单状态 */
+
     private OrderStatus status;
-    /** 支付方式（模拟：MOCK） */
+
+    /** 库里没有该列，支付流水在 payment_records */
+    @TableField(exist = false)
     private String payMethod;
-    /** 支付时间 */
+
+    /** 库里没有该列，支付时间在 payment_records.paid_at */
+    @TableField(exist = false)
     private LocalDateTime paidTime;
-    /** 创建时间 */
+
+    @TableField("created_at")
     private LocalDateTime createTime;
-    /** 更新时间 */
+
+    @TableField("updated_at")
     private LocalDateTime updateTime;
 }

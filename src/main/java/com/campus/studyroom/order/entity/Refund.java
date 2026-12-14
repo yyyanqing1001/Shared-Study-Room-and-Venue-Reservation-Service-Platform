@@ -1,6 +1,7 @@
 package com.campus.studyroom.order.entity;
 
 import com.baomidou.mybatisplus.annotation.IdType;
+import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 import lombok.Data;
@@ -9,27 +10,36 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
 /**
- * 退款记录实体（B同学负责）。取消已支付订单时写一条，用于退款流水追溯。
+ * 退款记录实体（B同学负责）。对应 stdyroom.refunds。
+ * 真实列：id / order_id / amount / reason / status / created_at。
+ * 退款单号与退款时间库里没有，不落库；时间以 created_at 为准。
  */
 @Data
 @TableName("refunds")
 public class Refund {
 
-    /** 主键，自增 */
     @TableId(type = IdType.AUTO)
     private Long id;
-    /** 关联订单号 */
-    private String orderNo;
-    /** 退款单号，唯一 */
-    private String refundNo;
-    /** 退款金额 */
+
+    /** 关联订单 id（库里是 order_id） */
+    @TableField("order_id")
+    private Long orderId;
+
     private BigDecimal amount;
-    /** 退款原因 */
+
     private String reason;
-    /** 退款状态：REFUNDED / REJECTED */
+
+    /** PENDING / REFUNDED / REJECTED */
     private String status;
-    /** 退款时间 */
-    private LocalDateTime refundTime;
-    /** 创建时间 */
+
+    @TableField("created_at")
     private LocalDateTime createTime;
+
+    /** 库里没有退款单号列 */
+    @TableField(exist = false)
+    private String refundNo;
+
+    /** 库里没有退款时间列，用 created_at */
+    @TableField(exist = false)
+    private LocalDateTime refundTime;
 }

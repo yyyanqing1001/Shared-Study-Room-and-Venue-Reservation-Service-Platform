@@ -6,29 +6,32 @@ import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
 
-import java.time.LocalDate;
-import java.time.LocalTime;
+import java.time.LocalDateTime;
+import java.util.List;
 
 /**
  * 预约表数据访问（B同学负责）。
- * 冲突检测：同场地、同日期、状态非 CANCELLED/EXPIRED，
- * 且时间区间重叠（已有.start < 新.end AND 已有.end > 新.start）即视为冲突。
- * 继承 BaseMapper 后自动获得 insert/updateById/selectById/selectList 等 CRUD 方法。
- * 维护：ljy
+ *
+ * 与真实表对齐：reservations 只有 start_time / end_time（datetime），没有 reservation_date。
+ * 冲突判定：同场地、状态非 CANCELLED/EXPIRED，且时间区间重叠
+ * （已有.start_time &lt; 新.end_time AND 已有.end_time &gt; 新.start_time）。
  */
 @Mapper
 public interface ReservationMapper extends BaseMapper<Reservation> {
 
-    /**
-     * 统计某场地某日期某时段的重叠预约数量（用于创建预约的冲突检测）。
-     * 返回 > 0 表示该时段已被占用。
-     */
-    @Select("SELECT COUNT(*) FROM reservations " +
-            "WHERE venue_id = #{venueId} AND reservation_date = #{date} " +
-            "AND status NOT IN ('CANCELLED', 'EXPIRED') " +
-            "AND start_time < #{endTime} AND end_time > #{startTime}")
-    int countConflict(@Param("venueId") Long venueId,
-                      @Param("date") LocalDate date,
-                      @Param("startTime") LocalTime startTime,
-                      @Param("endTime") LocalTime endTime);
+    /** 统计与给定区间重叠的预约数量，&gt;0 表示时段被占用 */
+    @Select("SELECT COUNT(*) FROM reservations "
+            + "WHERE venue_id = #{venueId} AND status NOT IN ('CANCELLED', 'EXPIRED') "
+            + "AND start_time < #{endAt} AND end_time > #{startAt}")
+    int countOverlap(@Param("venueId") Long venueId,
+                     @Param("startAt") LocalDateTime startAt,
+                     @Param("endAt") LocalDateTime endAt);
+
+    /** 取与给定区间重叠的预约，用于日历页一次性算出占用情况 */
+    @Select("SELECT * FROM reservations "
+            + "WHERE venue_id = #{venueId} AND status NOT IN ('CANCELLED', 'EXPIRED') "
+            + "AND start_time < #{endAt} AND end_time > #{startAt}")
+    List<Reservation> selectOverlaps(@Param("venueId") Long venueId,
+                                     @Param("startAt") LocalDateTime startAt,
+                                     @Param("endAt") LocalDateTime endAt);
 }

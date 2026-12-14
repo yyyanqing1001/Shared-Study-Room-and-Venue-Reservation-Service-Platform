@@ -27,9 +27,17 @@ export interface Venue {
   capacity: number
   basePrice: number
   description: string
-  status: number
+  /** 后端 venues.status 是 varchar：AVAILABLE / DISABLED */
+  status: string | number
   openTime: string
   closeTime: string
+}
+
+/** 状态是否开放，兼容旧数字（1）与真实字符串（AVAILABLE） */
+export function isVenueOpen(status?: string | number | null): boolean {
+  if (status == null) return true
+  if (typeof status === 'number') return status === 1
+  return status !== 'DISABLED' && status !== 'CLOSED'
 }
 
 export interface TimeSlot {

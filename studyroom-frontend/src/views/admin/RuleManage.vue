@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { onMounted, reactive, ref } from 'vue'
 import dayjs from 'dayjs'
-import { calculatePriceApi, getVenuesApi, toVenueArray, type Venue } from '@/api/venue'
+import { calculatePriceApi, getVenuesApi, isVenueOpen, toVenueArray, type Venue } from '@/api/venue'
 import { notifyError } from '@/api/request'
 import { formatMoney, formatTime, toDateTime } from '@/utils/format'
 
@@ -79,8 +79,8 @@ onMounted(load)
             </el-table-column>
             <el-table-column label="状态" width="100">
               <template #default="{ row }">
-                <el-tag :type="row.status === 1 ? 'success' : 'info'" size="small">
-                  {{ row.status === 1 ? '开放中' : '暂停' }}
+                <el-tag :type="isVenueOpen(row.status) ? 'success' : 'info'" size="small">
+                  {{ isVenueOpen(row.status) ? '开放中' : '暂停' }}
                 </el-tag>
               </template>
             </el-table-column>

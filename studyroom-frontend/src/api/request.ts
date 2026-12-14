@@ -88,11 +88,16 @@ const HAS_CN = /[\u4e00-\u9fa5]/
 /**
  * 统一错误提示：后端返回的中文业务信息原样展示；
  * 纯技术性消息（HTTP 500、网络错误等）换成中文兜底，不把英文堆栈丢给用户。
+ *
+ * 说明：走到兜底文案说明「请求根本没到后端」或「后端返回了非业务异常」，
+ * 常见原因是后端没启动、或前端代理端口与后端端口不一致（8080 被占用改 8081 时最容易遇到）。
  */
 export function notifyError(error: unknown, fallback = '操作失败') {
   const raw = error instanceof Error ? error.message : ''
   const isTechnical = !raw || TECH_PREFIX.test(raw) || !HAS_CN.test(raw)
-  ElMessage.error(isTechnical ? `${fallback}，请稍后再试或检查后端是否已启动` : raw)
+  ElMessage.error(isTechnical
+    ? `${fallback}：连不上后端，请确认后端已启动，且前端代理端口与后端一致（默认 8080）`
+    : raw)
 }
 
 /** 统一成功提示 */

@@ -1,9 +1,12 @@
 package com.campus.studyroom.venue.mapper;
 
+import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.campus.studyroom.venue.entity.VenuePriceRule;
+import org.apache.ibatis.annotations.Mapper;
 
 /**
- * TODO: 引入 MyBatis-Plus 后添加 @Mapper 并继承 BaseMapper<VenuePriceRule>。
+ * 场地计价规则数据访问（A同学负责）。
  */
-public interface VenuePriceRuleMapper {
+@Mapper
+public interface VenuePriceRuleMapper extends BaseMapper<VenuePriceRule> {
 }

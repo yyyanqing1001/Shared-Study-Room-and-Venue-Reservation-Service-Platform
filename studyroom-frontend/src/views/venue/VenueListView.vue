@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { getVenuesApi, toVenueArray, type Venue } from '@/api/venue'
+import { getVenuesApi, isVenueOpen, toVenueArray, type Venue } from '@/api/venue'
 import { notifyError } from '@/api/request'
 import { formatMoney, formatTime } from '@/utils/format'
 
@@ -100,7 +100,7 @@ onMounted(loadVenues)
       <article v-for="venue in paged" :key="venue.id" class="venue-tile">
         <div class="tile-stage">
           <div class="tile-mark">{{ wordmark(venue) }}</div>
-          <div class="tile-badge">{{ venue.status === 1 ? '开放中' : '暂停开放' }}</div>
+          <div class="tile-badge">{{ isVenueOpen(venue.status) ? '开放中' : '暂停开放' }}</div>
         </div>
 
         <div class="tile-body">
