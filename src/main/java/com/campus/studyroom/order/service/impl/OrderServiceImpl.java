@@ -31,6 +31,7 @@ import java.util.UUID;
  * 与真实表对齐：orders 用 total_amount；支付方式与支付时间落在 payment_records；
  * refunds 只有 order_id / amount / reason / status / created_at。
  * 状态流转：PENDING_PAY → PAID → REFUNDED；PENDING_PAY → CLOSED（超时/取消）。
+ * 维护：ljy
  */
 @Service
 @RequiredArgsConstructor
